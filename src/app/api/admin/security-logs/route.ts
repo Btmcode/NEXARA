@@ -1,34 +1,43 @@
 import { NextRequest } from "next/server";
 import { db } from "@/lib/db";
 import { requireAdmin } from "@/lib/auth";
-import { apiOk, handleRoute } from "@/lib/api";
+import { apiFail, apiOk, handleRoute } from "@/lib/api";
+import { pageParamSchema, severityParamSchema } from "@/lib/validators";
+import { NR } from "@/contracts/errors";
+
+const PAGE_SIZE = 30;
 
 export async function GET(req: NextRequest) {
   return handleRoute(async () => {
     await requireAdmin();
     const { searchParams } = new URL(req.url);
-    const severity = searchParams.get("severity");
-    const page = Math.max(1, Number(searchParams.get("page") || 1));
-    const pageSize = 30;
 
-    const where =
-      severity && severity !== "ALL"
-        ? { severity }
-        : {};
+    const pageParsed = pageParamSchema.safeParse(searchParams.get("page") ?? undefined);
+    if (!pageParsed.success) {
+      return apiFail("Invalid query parameter: page", 422, { code: NR.INVALID_QUERY_PARAM });
+    }
+    const page = pageParsed.data;
 
-    const [total, logs] = await Promise.all([
+    const severityRaw = searchParams.get("severity");
+    const severityParsed = severityParamSchema.safeParse(severityRaw);
+    if (severityRaw && !severityParsed.success) {
+      return apiFail("Invalid query parameter: severity", 422, {
+        code: NR.INVALID_QUERY_PARAM,
+      });
+    }
+
+    const where = severityParsed.success ? { severity: severityParsed.data } : {};
+
+    const [total, logs, warnCount, critCount] = await Promise.all([
       db.securityLog.count({ where }),
       db.securityLog.findMany({
         where,
         orderBy: { createdAt: "desc" },
-        skip: (page - 1) * pageSize,
-        take: pageSize,
+        skip: (page - 1) * PAGE_SIZE,
+        take: PAGE_SIZE,
         include: { user: { select: { email: true } } },
       }),
-    ]);
-
-    const [warnCount, critCount] = await Promise.all([
-      db.securityLog.count({ where: { severity: "WARNING" } }),
+      db.securityLog.count({ where: { severity: "WARN" } }),
       db.securityLog.count({ where: { severity: "CRITICAL" } }),
     ]);
 
@@ -36,7 +45,7 @@ export async function GET(req: NextRequest) {
       logs,
       total,
       page,
-      pageSize,
+      pageSize: PAGE_SIZE,
       counters: { warnings: warnCount, critical: critCount },
     });
   });

@@ -3,9 +3,10 @@ import { apiOk, handleRoute } from "@/lib/api";
 
 export async function GET() {
   return handleRoute(async () => {
+    const demoMode = process.env.DEMO_MODE === "true";
     const user = await getSessionUser();
     if (!user) {
-      return apiOk({ user: null });
+      return apiOk({ user: null, demoMode });
     }
     return apiOk({
       user: {
@@ -18,6 +19,7 @@ export async function GET() {
         apiKey: user.apiKey,
         createdAt: user.createdAt,
       },
+      demoMode,
     });
   });
 }

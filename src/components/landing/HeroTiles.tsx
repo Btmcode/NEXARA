@@ -3,6 +3,7 @@
 import type { ReactNode } from "react";
 import { Terminal } from "lucide-react";
 import { useI18n } from "@/components/i18n/language-provider";
+import { formatUsd } from "@/contracts/money";
 import type { GpuOffer } from "./GpuTable";
 
 export interface Metrics {
@@ -11,18 +12,18 @@ export interface Metrics {
   regions: number;
   totalUsers: number;
   runningPods: number;
-  startingPrice: number;
+  startingPrice: string;
 }
 
 interface SpotRow {
   name: string;
-  pricePerHour: number;
+  listedPriceMicros: string;
 }
 
 const SPOT_FALLBACK: SpotRow[] = [
-  { name: "B300", pricePerHour: 8.99 },
-  { name: "H200", pricePerHour: 5.29 },
-  { name: "RTX 4090", pricePerHour: 0.89 },
+  { name: "B300", listedPriceMicros: "8990000" },
+  { name: "H200", listedPriceMicros: "5290000" },
+  { name: "RTX 4090", listedPriceMicros: "890000" },
 ];
 
 const LOAD_BARS = Array.from({ length: 24 }, (_, i) =>
@@ -98,15 +99,19 @@ function GpusOnlineTile({ metrics }: { metrics: Metrics }) {
 
 function SpotPriceFeedTile({ offers }: { offers: GpuOffer[] }) {
   const { t } = useI18n();
-  const unique = new Map<string, number>();
+  const unique = new Map<string, string>();
   for (const o of offers) {
-    if (!unique.has(o.name)) unique.set(o.name, o.pricePerHour);
+    if (!unique.has(o.name)) unique.set(o.name, o.listedPriceMicros);
   }
   const rows: SpotRow[] = unique.size
     ? [...unique.entries()]
-        .sort((a, b) => b[1] - a[1])
+        .sort((a, b) => {
+          const pa = BigInt(a[1]);
+          const pb = BigInt(b[1]);
+          return pa < pb ? 1 : pa > pb ? -1 : 0;
+        })
         .slice(0, 3)
-        .map(([name, pricePerHour]) => ({ name, pricePerHour }))
+        .map(([name, listedPriceMicros]) => ({ name, listedPriceMicros }))
     : SPOT_FALLBACK;
 
   return (
@@ -121,7 +126,7 @@ function SpotPriceFeedTile({ offers }: { offers: GpuOffer[] }) {
             <svg viewBox="0 0 72 20" preserveAspectRatio="none" className="h-5 min-w-0 flex-1" aria-hidden="true">
               <polyline points={sparkPoints(i + 1)} fill="none" stroke="#a8e34c" strokeWidth="1.5" />
             </svg>
-            <span className="font-mono text-xs text-primary">${row.pricePerHour.toFixed(2)}</span>
+            <span className="font-mono text-xs text-primary">{formatUsd(row.listedPriceMicros)}</span>
           </div>
         ))}
       </div>

@@ -1,5 +1,5 @@
 import { NextRequest } from "next/server";
-import { clearSessionCookie, getSessionUser } from "@/lib/auth";
+import { endSession, getSessionUser } from "@/lib/auth";
 import { apiOk, handleRoute } from "@/lib/api";
 import { logSecurityEvent } from "@/lib/audit";
 import { clientIp } from "@/lib/rate-limit";
@@ -7,7 +7,7 @@ import { clientIp } from "@/lib/rate-limit";
 export async function POST(req: NextRequest) {
   return handleRoute(async () => {
     const user = await getSessionUser();
-    await clearSessionCookie();
+    await endSession();
     if (user) {
       await logSecurityEvent({
         userId: user.id,

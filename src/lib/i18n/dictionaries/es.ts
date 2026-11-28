@@ -380,6 +380,7 @@ const es: Dict = {
       eyebrow: "// Facturación",
       title: "Saldo y facturas",
       addCredit: "Añadir crédito",
+      sandboxPayments: "PAGOS SANDBOX",
       tiles: {
         currentBalance: "SALDO ACTUAL",
         burnRate: "TASA DE CONSUMO",

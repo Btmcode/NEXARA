@@ -12,6 +12,14 @@ export async function POST(req: NextRequest) {
 
     const rl = rateLimit(`rotate-key:${user.id}`, 3, 10 * 60 * 1000);
     if (!rl.ok) {
+      await logSecurityEvent({
+        userId: user.id,
+        action: "auth.rotate_key.limit",
+        severity: "WARN",
+        ip,
+        userAgent: req.headers.get("user-agent") ?? "",
+        detail: `API key rotation rejected — rate limit hit, retry in ${rl.retryAfterSec}s`,
+      });
       return apiFail("Key rotation limit reached. Try again later.", 429);
     }
 
@@ -21,7 +29,7 @@ export async function POST(req: NextRequest) {
     await logSecurityEvent({
       userId: user.id,
       action: "account.api_key.rotated",
-      severity: "NOTICE",
+      severity: "INFO",
       ip,
       userAgent: req.headers.get("user-agent") ?? "",
     });

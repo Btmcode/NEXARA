@@ -1,6 +1,6 @@
 import { NextRequest } from "next/server";
 import { db } from "@/lib/db";
-import { verifyPassword, setSessionCookie } from "@/lib/auth";
+import { verifyPassword, startSession } from "@/lib/auth";
 import { apiFail, apiOk, handleRoute } from "@/lib/api";
 import { loginSchema } from "@/lib/validators";
 import { rateLimit, peekRateLimit, clientIp } from "@/lib/rate-limit";
@@ -15,7 +15,7 @@ export async function POST(req: NextRequest) {
     if (!rl.ok) {
       await logSecurityEvent({
         action: "auth.login.rate_limited",
-        severity: "WARNING",
+        severity: "WARN",
         ip,
         userAgent: ua,
         detail: "IP rate limit exceeded on login endpoint",
@@ -39,7 +39,7 @@ export async function POST(req: NextRequest) {
       rateLimit(`login:fail:${ip}`, 10, 15 * 60 * 1000);
       await logSecurityEvent({
         action: "auth.login.failed",
-        severity: "WARNING",
+        severity: "WARN",
         ip,
         userAgent: ua,
         detail: `Unknown email: ${email}`,
@@ -67,7 +67,7 @@ export async function POST(req: NextRequest) {
       await logSecurityEvent({
         userId: user.id,
         action: "auth.login.failed",
-        severity: failRl.ok ? "WARNING" : "CRITICAL",
+        severity: failRl.ok ? "WARN" : "CRITICAL",
         ip,
         userAgent: ua,
         detail: `Bad password for ${email}${failRl.ok ? ` (${failRl.remaining} attempts left before lockout)` : " — lockout now active"}`,
@@ -87,7 +87,7 @@ export async function POST(req: NextRequest) {
       return apiFail("This account has been suspended", 403);
     }
 
-    await setSessionCookie(user.id);
+    await startSession(user.id, ip, ua);
     await db.user.update({
       where: { id: user.id },
       data: { lastLoginAt: new Date() },

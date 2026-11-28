@@ -3,6 +3,9 @@ import { randomBytes, scryptSync } from "crypto";
 
 const db = new PrismaClient();
 
+const MICROS = 1_000_000n;
+const SECONDS_PER_HOUR = 3_600n;
+
 function hashPassword(password: string): string {
   const salt = randomBytes(16).toString("hex");
   const derived = scryptSync(password, salt, 64).toString("hex");
@@ -11,6 +14,20 @@ function hashPassword(password: string): string {
 
 function apiKey(): string {
   return `nx_live_${randomBytes(24).toString("hex")}`;
+}
+
+function toMicros(usd: number): bigint {
+  return BigInt(Math.round(usd * Number(MICROS)));
+}
+
+function listedFromBase(base: bigint, rateBps: number): bigint {
+  const num = base * (10_000n + BigInt(rateBps));
+  return (num + 9_999n) / 10_000n;
+}
+
+function payoutFor(gross: bigint, rateBps: number): { payout: bigint; commission: bigint } {
+  const payout = (gross * 10_000n) / (10_000n + BigInt(rateBps));
+  return { payout, commission: gross - payout };
 }
 
 const GPU_CATALOG: Array<{
@@ -59,16 +76,18 @@ function offersFor(
   gpu: (typeof GPU_CATALOG)[number],
   region: (typeof REGIONS)[number],
   cloudType: "COMMUNITY" | "SECURE",
+  tierBps: number,
   stock: number
 ) {
-  const secureUplift = cloudType === "SECURE" ? 1.12 : 1.0;
+  const basePriceMicros = toMicros(gpu.pricePerHour);
   return {
     name: gpu.name,
     model: gpu.model,
     vram: gpu.vram,
     ram: gpu.ram,
     vcpus: gpu.vcpus,
-    pricePerHour: Math.round(gpu.pricePerHour * secureUplift * 100) / 100,
+    basePriceMicros,
+    listedPriceMicros: listedFromBase(basePriceMicros, tierBps),
     cloudType,
     region: region.code,
     datacenter: `${region.dc}-${Math.ceil(Math.random() * 3)}`,
@@ -82,7 +101,9 @@ async function main() {
   console.log("Seeding Nexara platform...");
 
   const settingsData = [
-    { key: "commissionRate", value: "0.20" },
+    { key: "commissionCommunity", value: "1500" },
+    { key: "commissionSecure", value: "2000" },
+    { key: "commissionServerless", value: "2000" },
     { key: "minTopup", value: "5" },
     { key: "maintenanceMode", value: "false" },
   ];
@@ -93,30 +114,59 @@ async function main() {
   const adminHash = hashPassword("Nx!Admin2024");
   const admin = await db.user.upsert({
     where: { email: "admin@nexara.io" },
-    update: { passwordHash: adminHash, role: "ADMIN", balance: 500 },
+    update: { role: "ADMIN" },
     create: {
       email: "admin@nexara.io",
       name: "Platform Operator",
       passwordHash: adminHash,
       role: "ADMIN",
-      balance: 500,
+      balance: 500_000_000n,
       apiKey: apiKey(),
     },
   });
 
+  const adminDeposit = await db.transaction.findUnique({
+    where: { idempotencyKey: "seed-deposit-admin" },
+  });
+  if (!adminDeposit) {
+    const deposit = await db.transaction.create({
+      data: {
+        userId: admin.id,
+        type: "DEPOSIT",
+        status: "SUCCEEDED",
+        amountMicros: 500_000_000n,
+        balanceAfterMicros: 500_000_000n,
+        idempotencyKey: "seed-deposit-admin",
+        description: "Platform float deposit (seed)",
+        createdAt: new Date(Date.now() - 21 * 24 * 3600 * 1000),
+      },
+    });
+    await db.ledgerEntry.createMany({
+      data: [
+        { transactionId: deposit.id, account: "GATEWAY_CLEARING", direction: "DEBIT", amountMicros: 500_000_000n },
+        { transactionId: deposit.id, account: "USER_BALANCE", direction: "CREDIT", amountMicros: 500_000_000n },
+      ],
+    });
+  }
+
   const demoHash = hashPassword("Demo1234!");
   const demo = await db.user.upsert({
     where: { email: "demo@nexara.io" },
-    update: { passwordHash: demoHash, balance: 250 },
+    update: {},
     create: {
       email: "demo@nexara.io",
       name: "Demo Developer",
       passwordHash: demoHash,
       role: "USER",
-      balance: 250,
+      balance: 0n,
       apiKey: apiKey(),
     },
   });
+
+  const tiers = {
+    community: Number((await db.platformSetting.findUnique({ where: { key: "commissionCommunity" } }))?.value ?? "1500"),
+    secure: Number((await db.platformSetting.findUnique({ where: { key: "commissionSecure" } }))?.value ?? "2000"),
+  };
 
   const offerCount = await db.gpuOffer.count();
   if (offerCount === 0) {
@@ -125,11 +175,11 @@ async function main() {
       const communityRegions = [REGIONS[0], REGIONS[3], REGIONS[5]];
       const secureRegions = [REGIONS[1], REGIONS[4], REGIONS[8], REGIONS[9]];
       for (const r of communityRegions) {
-        rows.push(offersFor(gpu, r, "COMMUNITY", 3 + Math.floor(Math.random() * 12)));
+        rows.push(offersFor(gpu, r, "COMMUNITY", tiers.community, 3 + Math.floor(Math.random() * 12)));
       }
       if (["H100 SXM", "H200", "B200", "A100 SXM", "RTX PRO 6000", "L40S", "A40", "RTX 4090"].includes(gpu.name)) {
         for (const r of secureRegions) {
-          rows.push(offersFor(gpu, r, "SECURE", 2 + Math.floor(Math.random() * 8)));
+          rows.push(offersFor(gpu, r, "SECURE", tiers.secure, 2 + Math.floor(Math.random() * 8)));
         }
       }
     }
@@ -143,11 +193,11 @@ async function main() {
   if (secLogCount === 0) {
     const logs = [
       { userId: admin.id, action: "auth.login", severity: "INFO", ip: "10.0.4.21", userAgent: "Mozilla/5.0 (Macintosh)", detail: "Operator sign-in" },
-      { userId: demo.id, action: "billing.topup", severity: "NOTICE", ip: "203.0.113.44", userAgent: "Mozilla/5.0 (Windows NT)", detail: "Top-up $250.00" },
-      { userId: null, action: "auth.login.failed", severity: "WARNING", ip: "198.51.100.7", userAgent: "python-requests/2.31", detail: "Unknown email: admin@nexara-probe.net" },
+      { userId: demo.id, action: "billing.topup", severity: "INFO", ip: "203.0.113.44", userAgent: "Mozilla/5.0 (Windows NT)", detail: "Top-up $250.00" },
+      { userId: null, action: "auth.login.failed", severity: "WARN", ip: "198.51.100.7", userAgent: "python-requests/2.31", detail: "Unknown email: admin@nexara-probe.net" },
       { userId: null, action: "auth.login.rate_limited", severity: "CRITICAL", ip: "198.51.100.7", userAgent: "python-requests/2.31", detail: "Credential stuffing pattern blocked" },
-      { userId: demo.id, action: "pod.deploy", severity: "INFO", ip: "203.0.113.44", userAgent: "Mozilla/5.0 (Windows NT)", detail: "RTX 4090 @ US-GA-2 ($0.89/hr)" },
-      { userId: admin.id, action: "admin.settings.update", severity: "CRITICAL", ip: "10.0.4.21", userAgent: "Mozilla/5.0 (Macintosh)", detail: "commissionRate set to 0.20" },
+      { userId: demo.id, action: "pod.deploy", severity: "INFO", ip: "203.0.113.44", userAgent: "Mozilla/5.0 (Windows NT)", detail: "RTX 4090 @ US-GA-2" },
+      { userId: admin.id, action: "admin.settings.update", severity: "CRITICAL", ip: "10.0.4.21", userAgent: "Mozilla/5.0 (Macintosh)", detail: "commission tiers set to 2000 bps" },
     ];
     for (let i = 0; i < logs.length; i++) {
       await db.securityLog.create({
@@ -162,58 +212,111 @@ async function main() {
     const offers = await db.gpuOffer.findMany({ where: { status: "ACTIVE" } });
     const rtx4090 = offers.find((o) => o.name === "RTX 4090" && o.cloudType === "COMMUNITY");
     if (rtx4090 && demo) {
+      const depositMicros = 250_000_000n;
       const pod = await db.pod.create({
         data: {
           userId: demo.id,
           gpuOfferId: rtx4090.id,
           name: "sd-finetune-01",
           status: "RUNNING",
-          pricePerHour: rtx4090.pricePerHour,
+          stockHold: true,
+          listedPriceMicros: rtx4090.listedPriceMicros,
           endpoint: "https://sd-finetune-01-a7x2.pods.nexara.io:8888",
           ports: "8888,22",
+          startedAt: new Date(Date.now() - 14 * 24 * 3600 * 1000),
         },
       });
       await db.gpuOffer.update({ where: { id: rtx4090.id }, data: { stock: { decrement: 1 } } });
 
-      const usageRows = [];
-      for (let d = 13; d >= 0; d--) {
-        const day = new Date(Date.now() - d * 24 * 3600 * 1000);
-        const events = 1 + Math.floor(Math.random() * 3);
-        for (let e = 0; e < events; e++) {
-          const seconds = 900 + Math.floor(Math.random() * 5400);
-          const gross = Math.round(((rtx4090.pricePerHour * seconds) / 3600) * 10000) / 10000;
-          const commission = Math.round(gross * 0.2 * 10000) / 10000;
-          usageRows.push({
-            podId: pod.id,
-            userId: demo.id,
-            seconds,
-            grossAmount: gross,
-            commissionRate: 0.2,
-            commissionAmount: commission,
-            providerPayout: Math.round((gross - commission) * 10000) / 10000,
-            createdAt: new Date(day.getTime() - e * 5 * 3600 * 1000),
-          });
-        }
-      }
-      await db.usageRecord.createMany({ data: usageRows });
-      const totalGross = usageRows.reduce((a, r) => a + r.grossAmount, 0);
-      await db.pod.update({
-        where: { id: pod.id },
-        data: { accruedCost: Math.round(totalGross * 10000) / 10000 },
-      });
-      await db.transaction.create({
+      const bps = tiers.community;
+
+      const deposit = await db.transaction.create({
         data: {
           userId: demo.id,
-          podId: pod.id,
-          type: "TOPUP",
-          status: "COMPLETED",
-          amount: 250,
+          type: "DEPOSIT",
+          status: "SUCCEEDED",
+          amountMicros: depositMicros,
+          balanceAfterMicros: depositMicros,
+          idempotencyKey: "seed-deposit-demo",
           description: "Credit card deposit (simulated sandbox payment)",
-          balanceAfter: 250,
           createdAt: new Date(Date.now() - 14 * 24 * 3600 * 1000),
         },
       });
-      console.log("Demo pod and usage history seeded.");
+      await db.ledgerEntry.createMany({
+        data: [
+          { transactionId: deposit.id, account: "GATEWAY_CLEARING", direction: "DEBIT", amountMicros: depositMicros },
+          { transactionId: deposit.id, account: "USER_BALANCE", direction: "CREDIT", amountMicros: depositMicros },
+        ],
+      });
+
+      // deterministic usage history: every event gets a UsageRecord + SUCCEEDED
+      // USAGE Transaction + the balanced LedgerEntry triplet; the demo balance
+      // is derived from the same running total so all invariants close.
+      let running = depositMicros;
+      let totalGross = 0n;
+      let totalSeconds = 0;
+      for (let d = 13; d >= 0; d--) {
+        const events = 1 + ((d * 3) % 3);
+        for (let e = 0; e < events; e++) {
+          const seconds = 900 + ((d * 7 + e * 13) % 54) * 100;
+          const gross = (rtx4090.listedPriceMicros * BigInt(seconds)) / SECONDS_PER_HOUR;
+          if (gross <= 0n) continue;
+          const { payout, commission } = payoutFor(gross, bps);
+          const at = new Date(Date.now() - d * 24 * 3600 * 1000 - e * 5 * 3600 * 1000);
+          running -= gross;
+          totalGross += gross;
+          totalSeconds += seconds;
+
+          const usage = await db.usageRecord.create({
+            data: {
+              podId: pod.id,
+              userId: demo.id,
+              seconds,
+              grossMicros: gross,
+              commissionRateBps: bps,
+              commissionMicros: commission,
+              payoutMicros: payout,
+              billed: true,
+              billedAt: at,
+            },
+          });
+          const tx = await db.transaction.create({
+            data: {
+              userId: demo.id,
+              podId: pod.id,
+              type: "USAGE",
+              status: "SUCCEEDED",
+              amountMicros: -gross,
+              balanceAfterMicros: running,
+              commissionRateBps: bps,
+              commissionMicros: commission,
+              payoutMicros: payout,
+              description: `${pod.name} usage (${seconds}s)`,
+              createdAt: at,
+            },
+          });
+          await db.ledgerEntry.createMany({
+            data: [
+              { transactionId: tx.id, account: "USER_BALANCE", direction: "DEBIT", amountMicros: gross },
+              { transactionId: tx.id, account: "PROVIDER_PAYABLE", direction: "CREDIT", amountMicros: payout },
+              { transactionId: tx.id, account: "PLATFORM_REVENUE", direction: "CREDIT", amountMicros: commission },
+            ],
+          });
+        }
+      }
+
+      await db.pod.update({
+        where: { id: pod.id },
+        data: { accruedCostMicros: totalGross, accruedSeconds: totalSeconds },
+      });
+      await db.user.update({
+        where: { id: demo.id },
+        data: { balance: running },
+      });
+
+      console.log(
+        `Demo pod and usage history seeded: ${totalGross} micros billed over ${totalSeconds}s, ending balance ${running} micros.`
+      );
     }
   }
 

@@ -380,6 +380,7 @@ const en: Dict = {
       eyebrow: "// Billing",
       title: "Balance & invoices",
       addCredit: "Add credit",
+      sandboxPayments: "SANDBOX PAYMENTS",
       tiles: {
         currentBalance: "CURRENT BALANCE",
         burnRate: "BURN RATE",

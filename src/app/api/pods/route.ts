@@ -2,10 +2,12 @@ import { NextRequest } from "next/server";
 import { db } from "@/lib/db";
 import { requireUser } from "@/lib/auth";
 import { apiFail, apiOk, handleRoute } from "@/lib/api";
-import { deployPodSchema } from "@/lib/validators";
+import { deployPodSchema, zodMessage } from "@/lib/validators";
 import { rateLimit, clientIp } from "@/lib/rate-limit";
 import { logSecurityEvent } from "@/lib/audit";
-import { accruePods } from "@/lib/billing";
+import { accruePods, pendingMicros } from "@/lib/billing";
+import { formatUsd } from "@/contracts/money";
+import { NR, nrMessage } from "@/contracts/errors";
 
 function podEndpoint(name: string): string {
   const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, "-").slice(0, 24);
@@ -27,14 +29,15 @@ export async function GET(req: NextRequest) {
     });
 
     const enriched = pods.map((p) => {
-      const liveSeconds =
+      const live =
         p.status === "RUNNING"
-          ? Math.floor((Date.now() - p.lastAccruedAt.getTime()) / 1000)
-          : 0;
-      const liveCost =
-        p.status === "RUNNING"
-          ? Math.round(((p.pricePerHour * liveSeconds) / 3600) * 10000) / 10000
-          : 0;
+          ? pendingMicros({
+              listedPriceMicros: p.listedPriceMicros,
+              accruedCostMicros: p.accruedCostMicros,
+              accruedSeconds: p.accruedSeconds,
+              lastAccrualAt: p.lastAccrualAt,
+            })
+          : 0n;
       return {
         id: p.id,
         name: p.name,
@@ -42,10 +45,11 @@ export async function GET(req: NextRequest) {
         status: p.status,
         ports: p.ports,
         endpoint: p.endpoint,
-        pricePerHour: p.pricePerHour,
+        stockHold: p.stockHold,
+        listedPriceMicros: p.listedPriceMicros,
         containerDiskGb: p.containerDiskGb,
         volumeDiskGb: p.volumeDiskGb,
-        accruedCost: Math.round((p.accruedCost + liveCost) * 10000) / 10000,
+        accruedCostMicros: p.accruedCostMicros + live,
         gpu: {
           id: p.gpuOffer.id,
           name: p.gpuOffer.name,
@@ -77,7 +81,7 @@ export async function POST(req: NextRequest) {
       await logSecurityEvent({
         userId: user.id,
         action: "pod.deploy.rate_limited",
-        severity: "WARNING",
+        severity: "WARN",
         ip,
         userAgent: req.headers.get("user-agent") ?? "",
       });
@@ -87,25 +91,30 @@ export async function POST(req: NextRequest) {
     const body = await req.json().catch(() => null);
     const parsed = deployPodSchema.safeParse(body);
     if (!parsed.success) {
-      return apiFail(parsed.error.issues[0]?.message || "Invalid input", 422);
+      return apiFail(zodMessage(parsed.error), 422);
     }
     const { gpuOfferId, name, image, containerDiskGb, volumeDiskGb } = parsed.data;
 
     const offer = await db.gpuOffer.findUnique({ where: { id: gpuOfferId } });
-    if (!offer || offer.status !== "ACTIVE") {
-      return apiFail("This GPU offer is no longer available", 404);
+    if (!offer) {
+      return apiFail(nrMessage(NR.OFFER_UNAVAILABLE, "unknown offer id"), 404, {
+        code: NR.OFFER_UNAVAILABLE,
+      });
     }
-    if (offer.stock < 1) {
-      return apiFail("No capacity left for this GPU right now", 409);
+    if (offer.status !== "ACTIVE") {
+      return apiFail(nrMessage(NR.OFFER_UNAVAILABLE, "offer is not active"), 409, {
+        code: NR.OFFER_UNAVAILABLE,
+      });
     }
 
-    const extraDisk = (containerDiskGb ?? 20) - 20 + (volumeDiskGb ?? 0);
-    const estCost = offer.pricePerHour * 1;
-
-    if (user.balance < estCost) {
+    if (user.balance < offer.listedPriceMicros) {
       return apiFail(
-        `Insufficient balance. You need at least $${estCost.toFixed(2)} to deploy this GPU.`,
-        402
+        nrMessage(
+          NR.INSUFFICIENT_BALANCE,
+          `you need at least ${formatUsd(offer.listedPriceMicros)} to deploy this GPU`
+        ),
+        402,
+        { code: NR.INSUFFICIENT_BALANCE }
       );
     }
 
@@ -116,26 +125,32 @@ export async function POST(req: NextRequest) {
       return apiFail("You already have a pod with this name", 409);
     }
 
-    const pod = await db.pod.create({
-      data: {
-        userId: user.id,
-        gpuOfferId: offer.id,
-        name,
-        status: "RUNNING",
-        pricePerHour: offer.pricePerHour,
-        image: image || "nexara/base:cuda12.4",
-        containerDiskGb: containerDiskGb ?? 20,
-        volumeDiskGb: volumeDiskGb ?? 0,
-        endpoint: podEndpoint(name),
-        ports: "8888,22",
-      },
-      include: { gpuOffer: true },
+    const pod = await db.$transaction(async (tx) => {
+      const hold = await tx.gpuOffer.updateMany({
+        where: { id: offer.id, stock: { gte: 1 }, status: "ACTIVE" },
+        data: { stock: { decrement: 1 } },
+      });
+      if (hold.count === 0) return null;
+      return tx.pod.create({
+        data: {
+          userId: user.id,
+          gpuOfferId: offer.id,
+          name,
+          status: "RUNNING",
+          stockHold: true,
+          listedPriceMicros: offer.listedPriceMicros,
+          image: image || "nexara/base:cuda12.4",
+          containerDiskGb: containerDiskGb ?? 20,
+          volumeDiskGb: volumeDiskGb ?? 0,
+          endpoint: podEndpoint(name),
+          ports: "8888,22",
+        },
+      });
     });
 
-    await db.gpuOffer.update({
-      where: { id: offer.id },
-      data: { stock: { decrement: 1 } },
-    });
+    if (!pod) {
+      return apiFail(nrMessage(NR.STOCK_UNAVAILABLE), 409, { code: NR.STOCK_UNAVAILABLE });
+    }
 
     await logSecurityEvent({
       userId: user.id,
@@ -143,7 +158,7 @@ export async function POST(req: NextRequest) {
       severity: "INFO",
       ip,
       userAgent: req.headers.get("user-agent") ?? "",
-      detail: `${offer.name} @ ${offer.region} ($${offer.pricePerHour}/hr) — pod ${pod.id}`,
+      detail: `${offer.name} @ ${offer.region} (${formatUsd(offer.listedPriceMicros)}/hr) — pod ${pod.id}`,
     });
 
     return apiOk({ pod: { id: pod.id, name: pod.name } }, 201);

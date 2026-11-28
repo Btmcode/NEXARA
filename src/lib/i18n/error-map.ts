@@ -63,6 +63,12 @@ const EXACT: Record<string, Messages> = {
     de: "Limit für Schlüsselrotation erreicht. Versuchen Sie es später erneut.",
     es: "Límite de rotación de clave alcanzado. Inténtalo más tarde.",
   },
+  "Payments are disabled in this environment": {
+    tr: "Bu ortamda ödemeler devre dışı",
+    en: "Payments are disabled in this environment",
+    de: "Zahlungen sind in dieser Umgebung deaktiviert",
+    es: "Los pagos están deshabilitados en este entorno",
+  },
   "Deployment rate limit reached. Slow down.": {
     tr: "Dağıtım hız sınırına ulaşıldı. Biraz yavaşlayın.",
     en: "Deployment rate limit reached. Slow down.",

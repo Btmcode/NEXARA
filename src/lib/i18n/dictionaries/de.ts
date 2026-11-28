@@ -380,6 +380,7 @@ const de: Dict = {
       eyebrow: "// Abrechnung",
       title: "Guthaben & Rechnungen",
       addCredit: "Guthaben aufladen",
+      sandboxPayments: "SANDBOX-ZAHLUNGEN",
       tiles: {
         currentBalance: "AKTUELLES GUTHABEN",
         burnRate: "VERBRAUCHSRATE",

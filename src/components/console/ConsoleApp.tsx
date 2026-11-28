@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { apiFetch, money, priceLabel, type BillingSummary, type Pod, type SessionUser } from "@/lib/client";
+import { apiFetch, money, priceLabel, signedMoney, microsSign, type BillingSummary, type Pod, type SessionUser } from "@/lib/client";
 import LanguageSwitcher from "@/components/i18n/language-switcher";
 import { useI18n } from "@/components/i18n/language-provider";
 import { fmt, labelFor } from "@/lib/i18n";
@@ -15,6 +15,7 @@ import { toast } from "@/hooks/use-toast";
 
 interface ConsoleAppProps {
   user: SessionUser;
+  demoMode: boolean;
   onLogout: () => void;
   onRefreshUser: () => void;
   onGoAdmin?: () => void;
@@ -22,7 +23,7 @@ interface ConsoleAppProps {
 
 type Tab = "overview" | "marketplace" | "pods" | "billing" | "settings";
 
-export default function ConsoleApp({ user, onLogout, onRefreshUser, onGoAdmin }: ConsoleAppProps) {
+export default function ConsoleApp({ user, demoMode, onLogout, onRefreshUser, onGoAdmin }: ConsoleAppProps) {
   const { t, tError } = useI18n();
   const [tab, setTab] = useState<Tab>("overview");
   const [summary, setSummary] = useState<BillingSummary | null>(null);
@@ -160,11 +161,11 @@ export default function ConsoleApp({ user, onLogout, onRefreshUser, onGoAdmin }:
             </p>
             <p className="flex justify-between">
               <span>{t.console.metering.burnPerHour}</span>
-              <span className="text-[#a8e34c]">{money(summary?.burnPerHour ?? 0)}</span>
+              <span className="text-[#a8e34c]">{money(summary?.burnPerHour)}</span>
             </p>
             <p className="flex justify-between">
               <span>{t.console.metering.pending}</span>
-              <span>{money(summary?.pendingUsage ?? 0, 4)}</span>
+              <span>{money(summary?.pendingUsage, 4)}</span>
             </p>
           </div>
         </aside>
@@ -181,7 +182,7 @@ export default function ConsoleApp({ user, onLogout, onRefreshUser, onGoAdmin }:
             <Marketplace balance={summary?.balance ?? user.balance} onDeployed={refreshAll} />
           )}
           {tab === "pods" && <Pods onChanged={refreshAll} />}
-          {tab === "billing" && <Billing summary={summary} onChanged={refreshAll} />}
+          {tab === "billing" && <Billing summary={summary} demoMode={demoMode} onChanged={refreshAll} />}
           {tab === "settings" && (
             <SettingsTab user={user} key_={key} setKey={setKey} rotateKey={rotateKey} />
           )}
@@ -222,7 +223,7 @@ function Overview({
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         <div className="rounded-md border border-border bg-card p-4">
           <p className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">{t.console.overview.balance}</p>
-          <p className="font-mono text-2xl mt-2 text-[#a8e34c]">{money(summary?.balance ?? 0)}</p>
+          <p className="font-mono text-2xl mt-2 text-[#a8e34c]">{money(summary?.balance ?? "0")}</p>
           <button
             onClick={() => onNavigate("billing")}
             className="mt-2 font-mono text-[10px] text-muted-foreground hover:text-foreground underline underline-offset-2"
@@ -232,21 +233,21 @@ function Overview({
         </div>
         <div className="rounded-md border border-border bg-card p-4">
           <p className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">{t.console.overview.burnRate}</p>
-          <p className="font-mono text-2xl mt-2">{money(summary?.burnPerHour ?? 0)}<span className="text-sm text-muted-foreground">{t.common.perHour}</span></p>
+          <p className="font-mono text-2xl mt-2">{money(summary?.burnPerHour)}<span className="text-sm text-muted-foreground">{t.common.perHour}</span></p>
           <p className="mt-2 font-mono text-[10px] text-muted-foreground">
             {fmt(t.console.overview.activePodsCount, { n: summary?.activePods ?? 0 })}
           </p>
         </div>
         <div className="rounded-md border border-border bg-card p-4">
           <p className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">{t.console.overview.totalSpent}</p>
-          <p className="font-mono text-2xl mt-2">{money(summary?.totalSpent ?? 0)}</p>
+          <p className="font-mono text-2xl mt-2">{money(summary?.totalSpent)}</p>
           <p className="mt-2 font-mono text-[10px] text-muted-foreground">
-            {fmt(t.console.overview.inclCommission, { amount: money(summary?.commissionPaid ?? 0) })}
+            {fmt(t.console.overview.inclCommission, { amount: money(summary?.commissionPaid) })}
           </p>
         </div>
         <div className="rounded-md border border-border bg-card p-4">
           <p className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">{t.console.overview.pendingUsage}</p>
-          <p className="font-mono text-2xl mt-2">{money(summary?.pendingUsage ?? 0, 4)}</p>
+          <p className="font-mono text-2xl mt-2">{money(summary?.pendingUsage, 4)}</p>
           <p className="mt-2 font-mono text-[10px] text-muted-foreground">
             {t.console.overview.accruesEvery5s}
           </p>
@@ -277,7 +278,7 @@ function Overview({
                       </p>
                     </div>
                   </div>
-                  <span className="font-mono text-xs text-[#a8e34c] shrink-0">{priceLabel(p.pricePerHour)}{t.common.perHour}</span>
+                  <span className="font-mono text-xs text-[#a8e34c] shrink-0">{priceLabel(p.listedPriceMicros)}{t.common.perHour}</span>
                 </div>
               ))}
             </div>
@@ -303,9 +304,8 @@ function Overview({
               {summary.recentTransactions.slice(0, 6).map((tx) => (
                 <div key={tx.id} className="flex items-center justify-between font-mono text-xs px-1 py-1">
                   <span className="text-muted-foreground truncate max-w-[200px]">{tx.description || labelFor(t.common.txType, tx.type)}</span>
-                  <span className={tx.amount > 0 ? "text-[#61d9a8]" : tx.amount < 0 ? "text-[#f0b23e]" : "text-muted-foreground"}>
-                    {tx.amount > 0 ? "+" : ""}
-                    {money(tx.amount, 4)}
+                  <span className={microsSign(tx.amountMicros) > 0 ? "text-[#61d9a8]" : microsSign(tx.amountMicros) < 0 ? "text-[#f0b23e]" : "text-muted-foreground"}>
+                    {signedMoney(tx.amountMicros, 4)}
                   </span>
                 </div>
               ))}

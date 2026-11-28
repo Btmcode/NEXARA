@@ -2,7 +2,7 @@ import { NextRequest } from "next/server";
 import { db } from "@/lib/db";
 import {
   hashPassword,
-  setSessionCookie,
+  startSession,
   generateApiKey,
 } from "@/lib/auth";
 import { apiFail, apiOk, handleRoute } from "@/lib/api";
@@ -17,7 +17,7 @@ export async function POST(req: NextRequest) {
     if (!rl.ok) {
       await logSecurityEvent({
         action: "auth.register.rate_limited",
-        severity: "WARNING",
+        severity: "WARN",
         ip,
         userAgent: req.headers.get("user-agent") ?? "",
       });
@@ -43,23 +43,12 @@ export async function POST(req: NextRequest) {
         name,
         email,
         passwordHash: hashPassword(password),
-        balance: 0,
+        balance: 0n,
         apiKey: generateApiKey(),
       },
     });
 
-    await db.transaction.create({
-      data: {
-        userId: user.id,
-        type: "BONUS",
-        status: "COMPLETED",
-        amount: 0,
-        description: "Account created",
-        balanceAfter: 0,
-      },
-    });
-
-    await setSessionCookie(user.id);
+    await startSession(user.id, ip, req.headers.get("user-agent") ?? "");
     await logSecurityEvent({
       userId: user.id,
       action: "auth.register",

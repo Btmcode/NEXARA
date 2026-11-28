@@ -26,16 +26,20 @@ function AppShell() {
   const { t, tError } = useI18n();
   const [booting, setBooting] = useState(true);
   const [user, setUser] = useState<SessionUser | null>(null);
+  const [demoMode, setDemoMode] = useState(false);
   const [view, setView] = useState<View>("landing");
   const [authMode, setAuthMode] = useState<"login" | "register">("login");
 
   useEffect(() => {
     let mounted = true;
     (async () => {
-      const res = await apiFetch<{ user: SessionUser | null }>("/api/auth/me");
-      if (mounted && res.ok && res.data?.user) {
-        setUser(res.data.user);
-        setView(res.data.user.role === "ADMIN" ? "admin" : "console");
+      const res = await apiFetch<{ user: SessionUser | null; demoMode?: boolean }>("/api/auth/me");
+      if (mounted && res.ok) {
+        setDemoMode(Boolean(res.data?.demoMode));
+        if (res.data?.user) {
+          setUser(res.data.user);
+          setView(res.data.user.role === "ADMIN" ? "admin" : "console");
+        }
       }
       if (mounted) setBooting(false);
     })();
@@ -45,8 +49,11 @@ function AppShell() {
   }, []);
 
   const refreshUser = useCallback(async () => {
-    const res = await apiFetch<{ user: SessionUser | null }>("/api/auth/me");
-    if (res.ok && res.data?.user) setUser(res.data.user);
+    const res = await apiFetch<{ user: SessionUser | null; demoMode?: boolean }>("/api/auth/me");
+    if (res.ok) {
+      setDemoMode(Boolean(res.data?.demoMode));
+      if (res.data?.user) setUser(res.data.user);
+    }
   }, []);
 
   async function logout() {
@@ -85,6 +92,7 @@ function AppShell() {
     return (
       <ConsoleApp
         user={user}
+        demoMode={demoMode}
         onLogout={logout}
         onRefreshUser={refreshUser}
         onGoAdmin={user.role === "ADMIN" ? () => setView("admin") : undefined}

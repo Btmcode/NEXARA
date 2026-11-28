@@ -1,8 +1,12 @@
 import { NextRequest } from "next/server";
 import { db } from "@/lib/db";
 import { requireAdmin } from "@/lib/auth";
-import { apiOk, handleRoute } from "@/lib/api";
+import { apiFail, apiOk, handleRoute } from "@/lib/api";
 import { accruePods } from "@/lib/billing";
+import { pageParamSchema } from "@/lib/validators";
+import { NR } from "@/contracts/errors";
+
+const PAGE_SIZE = 20;
 
 export async function GET(req: NextRequest) {
   return handleRoute(async () => {
@@ -10,9 +14,14 @@ export async function GET(req: NextRequest) {
     await accruePods();
 
     const { searchParams } = new URL(req.url);
+
+    const pageParsed = pageParamSchema.safeParse(searchParams.get("page") ?? undefined);
+    if (!pageParsed.success) {
+      return apiFail("Invalid query parameter: page", 422, { code: NR.INVALID_QUERY_PARAM });
+    }
+    const page = pageParsed.data;
+
     const q = searchParams.get("q")?.trim().toLowerCase() || "";
-    const page = Math.max(1, Number(searchParams.get("page") || 1));
-    const pageSize = 20;
 
     const where = q
       ? {
@@ -28,8 +37,8 @@ export async function GET(req: NextRequest) {
       db.user.findMany({
         where,
         orderBy: { createdAt: "desc" },
-        skip: (page - 1) * pageSize,
-        take: pageSize,
+        skip: (page - 1) * PAGE_SIZE,
+        take: PAGE_SIZE,
         select: {
           id: true,
           email: true,
@@ -45,21 +54,21 @@ export async function GET(req: NextRequest) {
     ]);
 
     const userIds = users.map((u) => u.id);
-    const spendRows = await db.transaction.groupBy({
+    const spendRows = await db.usageRecord.groupBy({
       by: ["userId"],
-      where: { userId: { in: userIds }, type: "USAGE", status: "COMPLETED" },
-      _sum: { grossAmount: true },
+      where: { userId: { in: userIds }, billed: true },
+      _sum: { grossMicros: true },
     });
-    const spendMap = new Map(spendRows.map((r) => [r.userId, r._sum.grossAmount ?? 0]));
+    const spendMap = new Map(spendRows.map((r) => [r.userId, r._sum.grossMicros ?? 0n]));
 
     return apiOk({
       users: users.map((u) => ({
         ...u,
-        totalSpent: Math.round((spendMap.get(u.id) ?? 0) * 10000) / 10000,
+        totalSpent: spendMap.get(u.id) ?? 0n,
       })),
       total,
       page,
-      pageSize,
+      pageSize: PAGE_SIZE,
     });
   });
 }

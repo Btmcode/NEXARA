@@ -1,9 +1,21 @@
 import { createHmac, randomBytes, scryptSync, timingSafeEqual } from "crypto";
 import { cookies } from "next/headers";
+import type { User } from "@prisma/client";
 import { db } from "@/lib/db";
 
-const SESSION_SECRET =
-  process.env.SESSION_SECRET || "nexara-f1a2c3e47b8d90561234abcdef5f6e7d8c9a0b1c2d3e4f5a6b7c8d9e0f1a2b3c";
+// Fail-fast at boot: no hardcoded fallback (DEC-005). The secret keys the
+// session-token hash so a database leak alone cannot mint or match tokens.
+function loadSessionSecret(): string {
+  const secret = process.env.SESSION_SECRET;
+  if (!secret || !/^[0-9a-fA-F]{64}$/.test(secret)) {
+    throw new Error(
+      "SESSION_SECRET is missing or invalid: set a 64-character hex value in the environment (openssl rand -hex 32)"
+    );
+  }
+  return secret;
+}
+
+const SESSION_SECRET = loadSessionSecret();
 const COOKIE_NAME = "nx_session";
 const SESSION_TTL_MS = 1000 * 60 * 60 * 24 * 7;
 
@@ -26,34 +38,28 @@ export function verifyPassword(password: string, stored: string): boolean {
   }
 }
 
-function sign(payload: string): string {
-  return createHmac("sha256", SESSION_SECRET).update(payload).digest("base64url");
+function hashToken(token: string): string {
+  return createHmac("sha256", SESSION_SECRET).update(token).digest("hex");
 }
 
-export function createSessionToken(userId: string): string {
-  const payload = `${userId}.${Date.now() + SESSION_TTL_MS}.${randomBytes(8).toString("hex")}`;
-  const sig = sign(payload);
-  return `${Buffer.from(payload).toString("base64url")}.${sig}`;
-}
-
-export function parseSessionToken(token: string | undefined): string | null {
-  if (!token) return null;
-  const parts = token.split(".");
-  if (parts.length !== 2) return null;
-  const [encoded, sig] = parts;
-  const payload = Buffer.from(encoded, "base64url").toString();
-  const expectedSig = sign(payload);
-  const a = Buffer.from(sig);
-  const b = Buffer.from(expectedSig);
-  if (a.length !== b.length || !timingSafeEqual(a, b)) return null;
-  const [userId, expiry] = payload.split(".");
-  if (!userId || !expiry || Number(expiry) < Date.now()) return null;
-  return userId;
-}
-
-export async function setSessionCookie(userId: string) {
+export async function startSession(userId: string, ip: string, userAgent: string): Promise<void> {
+  const token = randomBytes(32).toString("base64url");
+  const now = new Date();
+  const expiresAt = new Date(now.getTime() + SESSION_TTL_MS);
+  await db.$transaction([
+    db.session.deleteMany({ where: { userId, expiresAt: { lt: now } } }),
+    db.session.create({
+      data: {
+        userId,
+        tokenHash: hashToken(token),
+        expiresAt,
+        ip,
+        userAgent: userAgent.slice(0, 512),
+      },
+    }),
+  ]);
   const store = await cookies();
-  store.set(COOKIE_NAME, createSessionToken(userId), {
+  store.set(COOKIE_NAME, token, {
     httpOnly: true,
     sameSite: "lax",
     secure: process.env.NODE_ENV === "production",
@@ -62,38 +68,45 @@ export async function setSessionCookie(userId: string) {
   });
 }
 
-export async function clearSessionCookie() {
+export async function endSession(): Promise<void> {
   const store = await cookies();
-  store.set(COOKIE_NAME, "", { httpOnly: true, maxAge: 0, path: "/" });
+  const token = store.get(COOKIE_NAME)?.value;
+  if (token) {
+    await db.session.updateMany({
+      where: { tokenHash: hashToken(token), revokedAt: null },
+      data: { revokedAt: new Date() },
+    });
+  }
+  store.set(COOKIE_NAME, "", {
+    httpOnly: true,
+    sameSite: "lax",
+    secure: process.env.NODE_ENV === "production",
+    maxAge: 0,
+    path: "/",
+  });
 }
 
-export interface SessionUser {
-  id: string;
-  email: string;
-  name: string;
-  role: string;
-  status: string;
-  balance: number;
-  apiKey: string;
-  createdAt: Date;
-}
-
-export async function getSessionUser(): Promise<SessionUser | null> {
+export async function getSessionUser(): Promise<User | null> {
   const store = await cookies();
-  const userId = parseSessionToken(store.get(COOKIE_NAME)?.value);
-  if (!userId) return null;
-  const user = await db.user.findUnique({ where: { id: userId } });
-  if (!user || user.status !== "ACTIVE") return null;
-  return user;
+  const token = store.get(COOKIE_NAME)?.value;
+  if (!token) return null;
+  const session = await db.session.findUnique({
+    where: { tokenHash: hashToken(token) },
+    include: { user: true },
+  });
+  if (!session) return null;
+  if (session.revokedAt || session.expiresAt.getTime() < Date.now()) return null;
+  if (session.user.status !== "ACTIVE") return null;
+  return session.user;
 }
 
-export async function requireUser(): Promise<SessionUser> {
+export async function requireUser(): Promise<User> {
   const user = await getSessionUser();
   if (!user) throw new AuthError("Authentication required", 401);
   return user;
 }
 
-export async function requireAdmin(): Promise<SessionUser> {
+export async function requireAdmin(): Promise<User> {
   const user = await requireUser();
   if (user.role !== "ADMIN") throw new AuthError("Admin access required", 403);
   return user;

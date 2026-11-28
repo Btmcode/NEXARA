@@ -1,10 +1,12 @@
+import { formatUsd, formatUsdPerHour, signedFormatUsd, microsSign, microsToNumber } from "@/contracts/money";
+
 export interface SessionUser {
   id: string;
   email: string;
   name: string;
   role: string;
   status?: string;
-  balance: number;
+  balance: string;
   apiKey?: string;
   createdAt?: string;
 }
@@ -16,7 +18,8 @@ export interface GpuOffer {
   vram: number;
   ram: number;
   vcpus: number;
-  pricePerHour: number;
+  basePriceMicros: string;
+  listedPriceMicros: string;
   cloudType: string;
   region: string;
   datacenter: string;
@@ -33,10 +36,11 @@ export interface Pod {
   status: string;
   ports: string;
   endpoint: string;
-  pricePerHour: number;
+  stockHold: boolean;
+  listedPriceMicros: string;
   containerDiskGb: number;
   volumeDiskGb: number;
-  accruedCost: number;
+  accruedCostMicros: string;
   gpu: {
     id: string;
     name: string;
@@ -59,25 +63,24 @@ export interface Transaction {
   podId: string | null;
   type: string;
   status: string;
-  amount: number;
-  grossAmount: number;
-  commissionAmount: number;
-  providerPayout: number;
-  commissionRate: number;
+  amountMicros: string;
+  balanceAfterMicros: string;
+  commissionRateBps: number;
+  commissionMicros: string;
+  payoutMicros: string;
   description: string;
-  balanceAfter: number;
   createdAt: string;
   user?: { email: string; name: string };
 }
 
 export interface BillingSummary {
-  balance: number;
-  totalSpent: number;
-  commissionPaid: number;
-  totalDeposited: number;
+  balance: string;
+  totalSpent: string;
+  commissionPaid: string;
+  totalDeposited: string;
   activePods: number;
-  burnPerHour: number;
-  pendingUsage: number;
+  burnPerHour: string;
+  pendingUsage: string;
   recentTransactions: Transaction[];
 }
 
@@ -98,15 +101,15 @@ export interface AdminStats {
   pods: { running: number; total: number };
   inventory: { offers: number; totalGpus: number };
   revenue: {
-    grossVolume: number;
-    commissionEarned: number;
-    providerPayouts: number;
-    totalTopups: number;
+    grossVolume: string;
+    commissionEarned: string;
+    providerPayouts: string;
+    totalTopups: string;
     usageEvents: number;
     commissionRate: number;
   };
-  revenueByDay: Array<{ day: string; gross: number; commission: number }>;
-  topGpus: Array<{ name: string; gross: number; commission: number; jobs: number }>;
+  revenueByDay: Array<{ day: string; gross: string; commission: string }>;
+  topGpus: Array<{ name: string; gross: string; commission: string; jobs: number }>;
 }
 
 export interface PlatformMetrics {
@@ -115,7 +118,7 @@ export interface PlatformMetrics {
   regions: number;
   totalUsers: number;
   runningPods: number;
-  startingPrice: number;
+  startingPrice: string;
 }
 
 export interface ApiResponse<T> {
@@ -143,13 +146,25 @@ export async function apiFetch<T>(
   }
 }
 
-export function money(n: number, digits = 2): string {
-  return `$${n.toFixed(digits)}`;
+// Money formatters: every money value crossing the API boundary is a
+// micro-dollar string ("890000" = $0.89); formatting happens only here.
+export function money(micros: string | null | undefined, digits = 2): string {
+  return formatUsd(micros ?? "0", digits);
 }
 
-export function priceLabel(n: number): string {
-  return `$${n < 0.1 ? n.toFixed(3) : n.toFixed(2)}`;
+export function signedMoney(micros: string | null | undefined, digits = 2): string {
+  return signedFormatUsd(micros ?? "0", digits);
 }
+
+export function priceLabel(micros: string | null | undefined): string {
+  return formatUsdPerHour(micros ?? "0");
+}
+
+export function microsToUsd(micros: string | null | undefined): number {
+  return microsToNumber(micros ?? "0");
+}
+
+export { microsSign };
 
 export function durationLabel(seconds: number): string {
   if (seconds < 60) return `${Math.floor(seconds)}s`;
@@ -171,8 +186,7 @@ export function dateLabel(iso: string | Date): string {
 
 export const severityColor: Record<string, string> = {
   INFO: "text-muted-foreground",
-  NOTICE: "text-[#61d9a8]",
-  WARNING: "text-[#f0b23e]",
+  WARN: "text-[#f0b23e]",
   CRITICAL: "text-[#e46a6a]",
 };
 
@@ -181,12 +195,11 @@ export function statusDot(status: string): string {
     case "RUNNING":
       return "bg-[#a8e34c]";
     case "STARTING":
+    case "CREATING":
       return "bg-[#f0b23e]";
     case "STOPPED":
-    case "STOPPING":
+    case "TERMINATED":
       return "bg-[#6b7280]";
-    case "FAILED":
-      return "bg-[#e46a6a]";
     case "ACTIVE":
       return "bg-[#a8e34c]";
     case "MAINTENANCE":

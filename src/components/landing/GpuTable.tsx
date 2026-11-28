@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { Cpu } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useI18n } from "@/components/i18n/language-provider";
+import { formatUsd } from "@/contracts/money";
 
 export interface GpuOffer {
   id: string;
@@ -12,7 +13,8 @@ export interface GpuOffer {
   vram: number;
   ram: number;
   vcpus: number;
-  pricePerHour: number;
+  basePriceMicros: string;
+  listedPriceMicros: string;
   cloudType: string;
   region: string;
   stock: number;
@@ -160,7 +162,7 @@ export default function GpuTable({ onDeploy }: { onDeploy: () => void }) {
                     <td className="px-3 py-3 text-muted-foreground">{offer.vcpus}</td>
                     <td className="px-3 py-3 text-muted-foreground">{offer.region}</td>
                     <td className="px-3 py-3 text-muted-foreground">{offer.stock}</td>
-                    <td className="px-3 py-3 font-semibold text-primary">${offer.pricePerHour.toFixed(2)}</td>
+                    <td className="px-3 py-3 font-semibold text-primary">{formatUsd(offer.listedPriceMicros)}</td>
                     <td className="px-3 py-3 text-right">
                       <Button variant="outline" className="h-11 px-4 font-mono text-xs uppercase tracking-[0.14em]" onClick={onDeploy}>
                         {t.common.deploy}

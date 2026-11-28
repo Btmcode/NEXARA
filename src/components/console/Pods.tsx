@@ -166,9 +166,9 @@ export default function Pods({ onChanged }: { onChanged: () => void }) {
                       {live ? formatUptime(secs) : "—"}
                     </TableCell>
                     <TableCell className="text-right font-mono text-sm">
-                      <div className="font-semibold">{money(p.accruedCost, 4)}</div>
+                      <div className="font-semibold">{money(p.accruedCostMicros, 4)}</div>
                       <div className="text-[10px] text-muted-foreground">
-                        {live ? `${priceLabel(p.pricePerHour)}${t.common.perHour}` : t.common.billed}
+                        {live ? `${priceLabel(p.listedPriceMicros)}${t.common.perHour}` : t.common.billed}
                       </div>
                     </TableCell>
                     <TableCell className="text-right">

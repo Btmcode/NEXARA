@@ -36,14 +36,25 @@ export const deployPodSchema = z.object({
 });
 
 export const topupSchema = z.object({
-  amount: z.number().min(5, "Minimum top-up is $5").max(10000, "Maximum top-up is $10,000"),
+  amount: z.number().positive("Amount must be positive").max(10000, "Maximum top-up is $10,000"),
 });
 
-export const adminUpdateUserSchema = z.object({
-  balance: z.number().min(0).max(1000000).optional(),
-  role: z.enum(["USER", "ADMIN"]).optional(),
-  status: z.enum(["ACTIVE", "SUSPENDED"]).optional(),
-});
+export const adminUpdateUserSchema = z
+  .object({
+    balance: z.number().min(0).max(1000000).optional(),
+    role: z.enum(["USER", "ADMIN"]).optional(),
+    status: z.enum(["ACTIVE", "SUSPENDED"]).optional(),
+    reason: z.string().trim().min(3, "Reason must be at least 3 characters").max(500).optional(),
+  })
+  .superRefine((data, ctx) => {
+    if (data.balance !== undefined && (data.reason === undefined || data.reason.length < 3)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["reason"],
+        message: "A reason is required for balance adjustments",
+      });
+    }
+  });
 
 export const adminUpsertGpuSchema = z.object({
   name: z.string().trim().min(1).max(64),
@@ -72,6 +83,21 @@ export const adminUpdateSettingsSchema = z.object({
   minTopup: z.number().min(1).max(1000).optional(),
   maintenanceMode: z.boolean().optional(),
 });
+
+export const pageParamSchema = z.coerce
+  .number()
+  .int()
+  .min(1)
+  .max(200)
+  .default(1);
+
+export const TX_TYPES = ["DEPOSIT", "USAGE", "PAYOUT", "ADJUSTMENT", "REFUND"] as const;
+export const SEVERITIES = ["INFO", "WARN", "CRITICAL"] as const;
+export const GPU_STATUSES = ["ACTIVE", "MAINTENANCE", "RETIRED"] as const;
+
+export const transactionTypeParamSchema = z.enum(TX_TYPES);
+export const severityParamSchema = z.enum(SEVERITIES);
+export const gpuStatusParamSchema = z.enum(GPU_STATUSES);
 
 export function zodMessage(error: z.ZodError): string {
   return error.issues[0]?.message || "Invalid input";

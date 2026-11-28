@@ -12,9 +12,12 @@ export async function GET() {
       db.pod.count({ where: { status: "RUNNING" } }),
     ]);
 
-    const minPrice = offers.length
-      ? Math.min(...offers.map((o) => o.pricePerHour))
-      : 0;
+    let minPrice = 0n;
+    for (const o of offers) {
+      if (minPrice === 0n || o.listedPriceMicros < minPrice) {
+        minPrice = o.listedPriceMicros;
+      }
+    }
     const totalGpus = offers.reduce((acc, o) => acc + o.stock, 0);
     const regions = new Set(offers.map((o) => o.region)).size;
 

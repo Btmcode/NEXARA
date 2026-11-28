@@ -27,7 +27,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { apiFetch, dateLabel, money, statusDot, type AdminStats, type GpuOffer, type SessionUser, type Transaction } from "@/lib/client";
+import { apiFetch, dateLabel, money, priceLabel, signedMoney, microsSign, microsToUsd, statusDot, type AdminStats, type GpuOffer, type SessionUser, type Transaction } from "@/lib/client";
 import LanguageSwitcher from "@/components/i18n/language-switcher";
 import { useI18n } from "@/components/i18n/language-provider";
 import { fmt, labelFor } from "@/lib/i18n";
@@ -209,7 +209,7 @@ function AdminInventory() {
 
   function openEdit(o: GpuOffer) {
     setEditing(o);
-    setPrice(o.pricePerHour.toFixed(2));
+    setPrice(microsToUsd(o.listedPriceMicros).toFixed(2));
     setStatus(o.status);
   }
 
@@ -313,7 +313,7 @@ function AdminInventory() {
                   <TableCell className="font-mono text-xs">{o.region}</TableCell>
                   <TableCell className="text-right font-mono text-xs">{o.stock}</TableCell>
                   <TableCell className="text-right font-mono text-sm font-semibold text-[#a8e34c]">
-                    {money(o.pricePerHour)}
+                    {priceLabel(o.listedPriceMicros)}
                   </TableCell>
                   <TableCell>
                     <span className="inline-flex items-center gap-1.5 font-mono text-[11px]">
@@ -435,7 +435,7 @@ function AdminTransactions() {
   const [type, setType] = useState("ALL");
   const [page, setPage] = useState(1);
   const [total, setTotal] = useState(0);
-  const [totals, setTotals] = useState({ gross: 0, commission: 0, providerPayout: 0 });
+  const [totals, setTotals] = useState({ gross: "0", commission: "0", providerPayout: "0" });
   const [loading, setLoading] = useState(true);
 
   const load = useCallback(async () => {
@@ -482,7 +482,7 @@ function AdminTransactions() {
       </div>
 
       <div className="flex flex-wrap gap-1.5" role="group" aria-label={t.admin.transactions.filterAria}>
-        {["ALL", "TOPUP", "USAGE", "ADJUSTMENT"].map((txType) => (
+        {["ALL", "DEPOSIT", "USAGE", "ADJUSTMENT"].map((txType) => (
           <button
             key={txType}
             onClick={() => {
@@ -495,7 +495,7 @@ function AdminTransactions() {
                 : "border border-border text-muted-foreground hover:text-foreground"
             }`}
           >
-            {txType === "ALL" ? t.common.filterAll : labelFor(t.common.txType, txType)}
+            {txType === "ALL" ? t.common.filterAll : labelFor(t.common.txType, txType === "DEPOSIT" ? "TOPUP" : txType)}
           </button>
         ))}
       </div>
@@ -527,19 +527,18 @@ function AdminTransactions() {
                     {dateLabel(tx.createdAt)}
                   </TableCell>
                   <TableCell className="font-mono text-[11px]">{tx.user?.email || "—"}</TableCell>
-                  <TableCell className="font-mono text-[11px]">{labelFor(t.common.txType, tx.type)}</TableCell>
+                  <TableCell className="font-mono text-[11px]">{labelFor(t.common.txType, tx.type === "DEPOSIT" ? "TOPUP" : tx.type)}</TableCell>
                   <TableCell className="text-[11px] text-muted-foreground max-w-[220px] truncate hidden md:table-cell" title={tx.description}>
                     {tx.description}
                   </TableCell>
-                  <TableCell className={`text-right font-mono text-xs ${tx.amount > 0 ? "text-[#61d9a8]" : tx.amount < 0 ? "text-[#f0b23e]" : ""}`}>
-                    {tx.amount > 0 ? "+" : ""}
-                    {money(tx.amount, 4)}
+                  <TableCell className={`text-right font-mono text-xs ${microsSign(tx.amountMicros) > 0 ? "text-[#61d9a8]" : microsSign(tx.amountMicros) < 0 ? "text-[#f0b23e]" : ""}`}>
+                    {signedMoney(tx.amountMicros, 4)}
                   </TableCell>
                   <TableCell className="text-right font-mono text-[11px] text-[#a8e34c] hidden sm:table-cell">
-                    {tx.commissionAmount ? money(tx.commissionAmount, 4) : "—"}
+                    {BigInt(tx.commissionMicros || "0") > 0n ? money(tx.commissionMicros, 4) : "—"}
                   </TableCell>
                   <TableCell className="text-right font-mono text-[11px] text-muted-foreground hidden lg:table-cell">
-                    {tx.providerPayout ? money(tx.providerPayout, 4) : "—"}
+                    {BigInt(tx.payoutMicros || "0") > 0n ? money(tx.payoutMicros, 4) : "—"}
                   </TableCell>
                 </TableRow>
               ))
@@ -578,7 +577,9 @@ function AdminSettings() {
     const res = await apiFetch<{ settings: Record<string, string> }>("/api/admin/settings");
     if (res.ok && res.data) {
       setSettings(res.data.settings);
-      setCommission(String(Math.round(Number(res.data.settings.commissionRate) * 100)));
+      // tier rates are stored as bps strings; the secure tier drives the panel
+      const bps = Number(res.data.settings.commissionSecure ?? res.data.settings.commissionRate ?? "2000");
+      setCommission(String(Math.round(bps / 100)));
       setMinTopup(res.data.settings.minTopup);
     }
   }, []);

@@ -9,7 +9,13 @@ datasource db {
 
 enum Role {
   USER
+  HOST
   ADMIN
+}
+
+enum UserStatus {
+  ACTIVE
+  SUSPENDED
 }
 
 enum CloudType {
@@ -24,128 +30,185 @@ enum GpuStatus {
 }
 
 enum PodStatus {
+  CREATING
+  STARTING
   RUNNING
   STOPPED
-  STARTING
-  STOPPING
-  FAILED
+  TERMINATED
 }
 
 enum TxType {
-  TOPUP
+  DEPOSIT
   USAGE
-  REFUND
+  PAYOUT
   ADJUSTMENT
-  BONUS
+  REFUND
 }
 
 enum TxStatus {
   PENDING
-  COMPLETED
+  SUCCEEDED
   FAILED
 }
 
 enum LogSeverity {
   INFO
-  NOTICE
-  WARNING
+  WARN
   CRITICAL
 }
 
+enum LedgerAccount {
+  USER_BALANCE
+  PROVIDER_PAYABLE
+  PLATFORM_REVENUE
+  GATEWAY_CLEARING
+}
+
+enum LedgerDirection {
+  DEBIT
+  CREDIT
+}
+
 model User {
-  id           String   @id @default(cuid())
-  email        String   @unique
+  id           String     @id @default(cuid())
+  email        String     @unique
   name         String
   passwordHash String
-  role         String   @default("USER")
-  status       String   @default("ACTIVE")
-  balance      Float    @default(0)
-  apiKey       String   @unique @default("")
+  role         Role       @default(USER)
+  status       UserStatus @default(ACTIVE)
+  balance      BigInt     @default(0)
+  apiKey       String     @unique @default("")
   lastLoginAt  DateTime?
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
 
   pods         Pod[]
   transactions Transaction[]
   logs         SecurityLog[]
+  sessions     Session[]
 }
 
 model GpuOffer {
-  id             String   @id @default(cuid())
-  name           String
-  model          String
-  vram           Int
-  ram            Int
-  vcpus          Int
-  pricePerHour   Float
-  cloudType      String   @default("COMMUNITY")
-  region         String
-  datacenter     String
-  provider       String
-  status         String   @default("ACTIVE")
-  stock          Int      @default(1)
-  bandwidthGbps  Float    @default(2.5)
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @updatedAt
+  id                String    @id @default(cuid())
+  name              String
+  model             String
+  vram              Int
+  ram               Int
+  vcpus             Int
+  basePriceMicros   BigInt
+  listedPriceMicros BigInt
+  cloudType         CloudType @default(COMMUNITY)
+  region            String
+  datacenter        String
+  provider          String
+  status            GpuStatus @default(ACTIVE)
+  stock             Int       @default(1)
+  bandwidthGbps     Float     @default(2.5)
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
 
-  pods           Pod[]
+  pods              Pod[]
+
+  @@index([cloudType, status, listedPriceMicros])
 }
 
 model Pod {
-  id               String    @id @default(cuid())
-  userId           String
-  gpuOfferId       String
-  name             String
-  image            String    @default("nexara/base:cuda12.4")
-  status           String    @default("RUNNING")
-  pricePerHour     Float
-  containerDiskGb  Int       @default(20)
-  volumeDiskGb     Int       @default(0)
-  ports            String    @default("8888")
-  endpoint         String    @default("")
-  accruedCost      Float     @default(0)
-  lastAccruedAt    DateTime  @default(now())
-  startedAt        DateTime  @default(now())
-  stoppedAt        DateTime?
-  terminatedAt     DateTime?
-  createdAt        DateTime  @default(now())
-  updatedAt        DateTime  @updatedAt
+  id                String    @id @default(cuid())
+  userId            String
+  gpuOfferId        String
+  name              String
+  image             String    @default("nexara/base:cuda12.4")
+  status            PodStatus @default(RUNNING)
+  stockHold         Boolean   @default(false)
+  listedPriceMicros BigInt
+  containerDiskGb   Int       @default(20)
+  volumeDiskGb      Int       @default(0)
+  ports             String    @default("8888")
+  endpoint          String    @default("")
+  accruedCostMicros BigInt    @default(0)
+  accruedSeconds    Int       @default(0)
+  lastAccrualAt     DateTime  @default(now())
+  startedAt         DateTime  @default(now())
+  stoppedAt         DateTime?
+  terminatedAt      DateTime?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
 
-  user             User      @relation(fields: [userId], references: [id], onDelete: Cascade)
-  gpuOffer         GpuOffer  @relation(fields: [gpuOfferId], references: [id])
-  usageRecords     UsageRecord[]
+  user              User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  gpuOffer          GpuOffer  @relation(fields: [gpuOfferId], references: [id])
+  usageRecords      UsageRecord[]
+
+  @@index([userId, status])
 }
 
 model UsageRecord {
-  id               String   @id @default(cuid())
-  podId            String
-  userId           String
-  seconds          Float
-  grossAmount      Float
-  commissionRate   Float
-  commissionAmount Float
-  providerPayout   Float
-  createdAt        DateTime @default(now())
+  id                String   @id @default(cuid())
+  podId             String
+  userId            String
+  seconds           Int
+  grossMicros       BigInt
+  commissionRateBps Int
+  commissionMicros  BigInt   @default(0)
+  payoutMicros      BigInt   @default(0)
+  billed            Boolean  @default(true)
+  billedAt          DateTime @default(now())
 
-  pod              Pod      @relation(fields: [podId], references: [id], onDelete: Cascade)
+  pod               Pod      @relation(fields: [podId], references: [id], onDelete: Cascade)
+
+  @@index([podId, billedAt])
+  @@index([billedAt])
 }
 
 model Transaction {
-  id               String    @id @default(cuid())
-  userId           String
-  podId            String?
-  type             String
-  status           String    @default("COMPLETED")
-  amount           Float
-  grossAmount      Float     @default(0)
-  commissionAmount Float     @default(0)
-  providerPayout   Float     @default(0)
-  commissionRate   Float     @default(0)
-  description      String    @default("")
-  balanceAfter     Float     @default(0)
-  createdAt        DateTime  @default(now())
+  id                 String    @id @default(cuid())
+  userId             String
+  podId              String?
+  type               TxType
+  status             TxStatus  @default(SUCCEEDED)
+  amountMicros       BigInt
+  balanceAfterMicros BigInt    @default(0)
+  commissionRateBps  Int       @default(0)
+  commissionMicros   BigInt    @default(0)
+  payoutMicros       BigInt    @default(0)
+  idempotencyKey     String?   @unique
+  reference          String?
+  description        String    @default("")
+  createdAt          DateTime  @default(now())
 
-  user             User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user               User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  ledgerEntries      LedgerEntry[]
+
+  @@index([userId, createdAt])
+  @@index([type, status])
+}
+
+model LedgerEntry {
+  id            String          @id @default(cuid())
+  transactionId String
+  account       LedgerAccount
+  direction     LedgerDirection
+  amountMicros  BigInt
+  createdAt     DateTime        @default(now())
+
+  transaction   Transaction     @relation(fields: [transactionId], references: [id], onDelete: Cascade)
+
+  @@index([account, createdAt])
+}
+
+model Session {
+  id        String    @id @default(cuid())
+  userId    String
+  tokenHash String    @unique
+  expiresAt DateTime
+  revokedAt DateTime?
+  ip        String    @default("")
+  userAgent String    @default("")
+  createdAt DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
 }
 
 model PlatformSetting {
@@ -155,14 +218,19 @@ model PlatformSetting {
 }
 
 model SecurityLog {
-  id        String   @id @default(cuid())
+  id        String      @id @default(cuid())
   userId    String?
   action    String
-  severity  String   @default("INFO")
-  ip        String   @default("")
-  userAgent String   @default("")
-  detail    String   @default("")
-  createdAt DateTime @default(now())
+  severity  LogSeverity @default(INFO)
+  ip        String      @default("")
+  userAgent String      @default("")
+  detail    String      @default("")
+  prevHash  String?
+  hash      String      @default("")
+  createdAt DateTime    @default(now())
 
-  user      User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  user      User?       @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([createdAt])
+  @@index([severity, createdAt])
 }

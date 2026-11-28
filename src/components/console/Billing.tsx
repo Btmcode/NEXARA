@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -20,16 +20,18 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { apiFetch, dateLabel, money, type BillingSummary, type Transaction } from "@/lib/client";
+import { apiFetch, dateLabel, money, signedMoney, microsSign, type BillingSummary, type Transaction } from "@/lib/client";
 import { useI18n } from "@/components/i18n/language-provider";
 import { fmt, labelFor } from "@/lib/i18n";
 import { toast } from "@/hooks/use-toast";
 
 export default function Billing({
   summary,
+  demoMode,
   onChanged,
 }: {
   summary: BillingSummary | null;
+  demoMode: boolean;
   onChanged: () => void;
 }) {
   const { t, tError } = useI18n();
@@ -58,6 +60,19 @@ export default function Billing({
     return () => clearTimeout(t);
   }, [loadTxs]);
 
+  const topupKeyRef = useRef<string>("");
+
+  function topupIdempotencyKey(): string {
+    // one key per open dialog: retries reuse it, a fresh deposit gets a new one
+    if (!topupKeyRef.current) {
+      topupKeyRef.current =
+        typeof crypto !== "undefined" && "randomUUID" in crypto
+          ? crypto.randomUUID()
+          : `topup-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+    }
+    return topupKeyRef.current;
+  }
+
   async function submitTopup() {
     const amount = Number(topupAmount);
     if (!amount || amount < 5) {
@@ -65,12 +80,14 @@ export default function Billing({
       return;
     }
     setToppingUp(true);
-    const res = await apiFetch<{ balance: number }>("/api/billing/topup", {
+    const res = await apiFetch<{ balance: string }>("/api/billing/topup", {
       method: "POST",
+      headers: { "Idempotency-Key": topupIdempotencyKey() },
       body: JSON.stringify({ amount }),
     });
     setToppingUp(false);
     if (res.ok) {
+      topupKeyRef.current = "";
       toast({ title: t.console.billing.toasts.depositComplete, description: fmt(t.console.billing.toasts.depositDesc, { amount: `$${amount.toFixed(2)}` }) });
       setTopupOpen(false);
       onChanged();
@@ -91,20 +108,30 @@ export default function Billing({
           </p>
           <h2 className="text-xl font-semibold tracking-tight mt-1">{t.console.billing.title}</h2>
         </div>
-        <Button
-          onClick={() => setTopupOpen(true)}
-          className="h-9 font-mono text-xs bg-primary text-primary-foreground hover:bg-primary/90"
-        >
-          {t.console.billing.addCredit}
-        </Button>
+        <div className="flex items-center gap-2">
+          {demoMode && (
+            <span
+              className="rounded border border-[#f0b23e]/50 bg-[#f0b23e]/10 px-2 py-1 font-mono text-[10px] uppercase tracking-wider text-[#f0b23e]"
+              title={t.console.billing.dialog.description}
+            >
+              {t.console.billing.sandboxPayments}
+            </span>
+          )}
+          <Button
+            onClick={() => setTopupOpen(true)}
+            className="h-9 font-mono text-xs bg-primary text-primary-foreground hover:bg-primary/90"
+          >
+            {t.console.billing.addCredit}
+          </Button>
+        </div>
       </div>
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         {[
-          { label: t.console.billing.tiles.currentBalance, value: money(summary?.balance ?? 0), accent: true },
-          { label: t.console.billing.tiles.burnRate, value: `${money(summary?.burnPerHour ?? 0)}${t.common.perHour}` },
-          { label: t.console.billing.tiles.totalSpent, value: money(summary?.totalSpent ?? 0) },
-          { label: t.console.billing.tiles.totalDeposited, value: money(summary?.totalDeposited ?? 0) },
+          { label: t.console.billing.tiles.currentBalance, value: money(summary?.balance), accent: true },
+          { label: t.console.billing.tiles.burnRate, value: `${money(summary?.burnPerHour)}${t.common.perHour}` },
+          { label: t.console.billing.tiles.totalSpent, value: money(summary?.totalSpent) },
+          { label: t.console.billing.tiles.totalDeposited, value: money(summary?.totalDeposited) },
         ].map((tile) => (
           <div key={tile.label} className="rounded-md border border-border bg-card p-4">
             <p className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">{tile.label}</p>
@@ -117,7 +144,7 @@ export default function Billing({
 
       <div className="rounded-md border border-border bg-card">
         <div className="flex flex-wrap items-center gap-1.5 p-3 border-b border-border" role="group" aria-label={t.console.billing.filterAria}>
-          {["ALL", "TOPUP", "USAGE", "ADJUSTMENT"].map((txType) => (
+          {["ALL", "DEPOSIT", "USAGE", "ADJUSTMENT"].map((txType) => (
             <button
               key={txType}
               onClick={() => {
@@ -130,7 +157,7 @@ export default function Billing({
                   : "text-muted-foreground hover:text-foreground hover:bg-muted"
               }`}
             >
-              {txType === "ALL" ? t.common.filterAll : labelFor(t.common.txType, txType)}
+              {txType === "ALL" ? t.common.filterAll : labelFor(t.common.txType, txType === "DEPOSIT" ? "TOPUP" : txType)}
             </button>
           ))}
         </div>
@@ -151,14 +178,14 @@ export default function Billing({
                 <TableCell>
                   <span
                     className={`font-mono text-[11px] ${
-                      tx.type === "TOPUP"
+                      tx.type === "DEPOSIT"
                         ? "text-[#61d9a8]"
                         : tx.type === "USAGE"
                           ? "text-[#f0b23e]"
                           : "text-muted-foreground"
                     }`}
                   >
-                    {labelFor(t.common.txType, tx.type)}
+                    {labelFor(t.common.txType, tx.type === "DEPOSIT" ? "TOPUP" : tx.type)}
                   </span>
                 </TableCell>
                 <TableCell className="text-xs text-muted-foreground hidden md:table-cell max-w-[280px] truncate">
@@ -166,14 +193,13 @@ export default function Billing({
                 </TableCell>
                 <TableCell
                   className={`text-right font-mono text-sm ${
-                    tx.amount > 0 ? "text-[#61d9a8]" : tx.amount < 0 ? "text-[#f0b23e]" : "text-muted-foreground"
+                    microsSign(tx.amountMicros) > 0 ? "text-[#61d9a8]" : microsSign(tx.amountMicros) < 0 ? "text-[#f0b23e]" : "text-muted-foreground"
                   }`}
                 >
-                  {tx.amount > 0 ? "+" : ""}
-                  {money(tx.amount, 4)}
+                  {signedMoney(tx.amountMicros, 4)}
                 </TableCell>
                 <TableCell className="text-right font-mono text-xs text-muted-foreground hidden sm:table-cell">
-                  {money(tx.balanceAfter, 2)}
+                  {money(tx.balanceAfterMicros, 2)}
                 </TableCell>
               </TableRow>
             ))}

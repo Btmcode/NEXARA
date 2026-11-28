@@ -8,6 +8,7 @@ import { fmt } from "@/lib/i18n";
 import { useI18n } from "@/components/i18n/language-provider";
 import { ApiConsole, OpsTiles, type Metrics } from "./HeroTiles";
 import GpuTable, { type GpuOffer } from "./GpuTable";
+import { formatUsd, microsToNumber } from "@/contracts/money";
 
 interface LandingPageProps {
   onGetStarted: () => void;
@@ -36,18 +37,18 @@ const FALLBACK_METRICS: Metrics = {
   regions: 10,
   totalUsers: 12400,
   runningPods: 37,
-  startingPrice: 0.5,
+  startingPrice: "500000",
 };
 
 const FALLBACK_FEED: GpuOffer[] = [
-  { id: "b300", name: "B300", model: "Blackwell Ultra", vram: 288, ram: 2048, vcpus: 224, pricePerHour: 8.99, cloudType: "SECURE", region: "EU-RO-1", stock: 18 },
-  { id: "h200", name: "H200", model: "Hopper", vram: 141, ram: 1024, vcpus: 168, pricePerHour: 5.29, cloudType: "SECURE", region: "US-GA-2", stock: 32 },
-  { id: "mi300x", name: "MI300X", model: "Instinct", vram: 192, ram: 1024, vcpus: 192, pricePerHour: 6.15, cloudType: "SECURE", region: "AP-KR-2", stock: 12 },
-  { id: "h100", name: "H100 SXM", model: "Hopper", vram: 80, ram: 512, vcpus: 128, pricePerHour: 4.39, cloudType: "COMMUNITY", region: "EU-NL-1", stock: 64 },
-  { id: "a100", name: "A100 80GB", model: "Ampere", vram: 80, ram: 512, vcpus: 96, pricePerHour: 1.29, cloudType: "COMMUNITY", region: "US-OR-1", stock: 90 },
-  { id: "l40s", name: "L40S", model: "Ada", vram: 48, ram: 256, vcpus: 48, pricePerHour: 1.05, cloudType: "COMMUNITY", region: "EU-GB-1", stock: 84 },
-  { id: "rtx4090", name: "RTX 4090", model: "Ada", vram: 24, ram: 128, vcpus: 24, pricePerHour: 0.89, cloudType: "COMMUNITY", region: "EU-RO-1", stock: 120 },
-  { id: "rtx3090", name: "RTX 3090", model: "Ampere", vram: 24, ram: 64, vcpus: 16, pricePerHour: 0.5, cloudType: "COMMUNITY", region: "TR-1", stock: 150 },
+  { id: "b300", name: "B300", model: "Blackwell Ultra", vram: 288, ram: 2048, vcpus: 224, basePriceMicros: "8990000", listedPriceMicros: "8990000", cloudType: "SECURE", region: "EU-RO-1", stock: 18 },
+  { id: "h200", name: "H200", model: "Hopper", vram: 141, ram: 1024, vcpus: 168, basePriceMicros: "5290000", listedPriceMicros: "5290000", cloudType: "SECURE", region: "US-GA-2", stock: 32 },
+  { id: "mi300x", name: "MI300X", model: "Instinct", vram: 192, ram: 1024, vcpus: 192, basePriceMicros: "6150000", listedPriceMicros: "6150000", cloudType: "SECURE", region: "AP-KR-2", stock: 12 },
+  { id: "h100", name: "H100 SXM", model: "Hopper", vram: 80, ram: 512, vcpus: 128, basePriceMicros: "4390000", listedPriceMicros: "4390000", cloudType: "COMMUNITY", region: "EU-NL-1", stock: 64 },
+  { id: "a100", name: "A100 80GB", model: "Ampere", vram: 80, ram: 512, vcpus: 96, basePriceMicros: "1290000", listedPriceMicros: "1290000", cloudType: "COMMUNITY", region: "US-OR-1", stock: 90 },
+  { id: "l40s", name: "L40S", model: "Ada", vram: 48, ram: 256, vcpus: 48, basePriceMicros: "1050000", listedPriceMicros: "1050000", cloudType: "COMMUNITY", region: "EU-GB-1", stock: 84 },
+  { id: "rtx4090", name: "RTX 4090", model: "Ada", vram: 24, ram: 128, vcpus: 24, basePriceMicros: "890000", listedPriceMicros: "890000", cloudType: "COMMUNITY", region: "EU-RO-1", stock: 120 },
+  { id: "rtx3090", name: "RTX 3090", model: "Ampere", vram: 24, ram: 64, vcpus: 16, basePriceMicros: "500000", listedPriceMicros: "500000", cloudType: "COMMUNITY", region: "TR-1", stock: 150 },
 ];
 
 const REGIONS = [
@@ -88,8 +89,9 @@ function TickerRow({ offers, median }: { offers: GpuOffer[]; median: number }) {
   return (
     <div className="flex w-max items-center">
       {offers.map((offer) => {
+        const price = microsToNumber(offer.listedPriceMicros);
         const status: TickerStatus =
-          offer.pricePerHour > median * 1.08 ? "up" : offer.pricePerHour < median * 0.92 ? "down" : "flat";
+          price > median * 1.08 ? "up" : price < median * 0.92 ? "down" : "flat";
         const style = TICKER_STYLES[status];
         return (
           <span key={offer.id} className="flex items-center gap-2 whitespace-nowrap px-5 font-mono text-xs">
@@ -97,7 +99,7 @@ function TickerRow({ offers, median }: { offers: GpuOffer[]; median: number }) {
             <span className={style.className} aria-hidden="true">
               {style.glyph}
             </span>
-            <span className={style.className}>${offer.pricePerHour.toFixed(2)}{t.common.perHour}</span>
+            <span className={style.className}>{formatUsd(offer.listedPriceMicros)}{t.common.perHour}</span>
           </span>
         );
       })}
@@ -124,9 +126,13 @@ function PriceTicker({ offers }: { offers: GpuOffer[] }) {
     deduped.push(offer);
   }
   const items = (deduped.length ? deduped : FALLBACK_FEED).slice(0, 12);
-  const sorted = [...items].sort((a, b) => a.pricePerHour - b.pricePerHour);
+  const sorted = [...items].sort((a, b) => {
+    const pa = BigInt(a.listedPriceMicros);
+    const pb = BigInt(b.listedPriceMicros);
+    return pa < pb ? -1 : pa > pb ? 1 : 0;
+  });
   const mid = sorted[Math.min(sorted.length - 1, Math.floor(sorted.length / 2))];
-  const median = mid ? mid.pricePerHour : 1;
+  const median = mid ? microsToNumber(mid.listedPriceMicros) : 1;
 
   return (
     <div className="relative border-b border-border bg-background/95">
@@ -447,7 +453,7 @@ function RegionsSection() {
   );
 }
 
-function EconomicsSection({ startingPrice }: { startingPrice: number }) {
+function EconomicsSection({ startingPrice }: { startingPrice: string }) {
   const { t } = useI18n();
   return (
     <section aria-label={t.landing.economics.aria} className="border-y border-border bg-surface/60">
@@ -471,7 +477,7 @@ function EconomicsSection({ startingPrice }: { startingPrice: number }) {
             </p>
           </div>
           <div className="rounded-md border border-border bg-card p-6 lg:col-span-5">
-            <p className="font-mono text-4xl font-semibold text-foreground">${startingPrice.toFixed(2)}{t.common.perHour}</p>
+            <p className="font-mono text-4xl font-semibold text-foreground">{formatUsd(startingPrice)}{t.common.perHour}</p>
             <p className="mt-1.5 font-mono text-[10px] uppercase tracking-[0.18em] text-muted-foreground">{t.landing.economics.floorPrice.label}</p>
             <p className="mt-4 text-sm leading-relaxed text-muted-foreground">
               {t.landing.economics.floorPrice.description}
@@ -606,7 +612,10 @@ export default function LandingPage({ onGetStarted, onSignIn }: LandingPageProps
   }, []);
 
   const resolvedMetrics = metrics ?? FALLBACK_METRICS;
-  const startingPrice = resolvedMetrics.startingPrice > 0 ? resolvedMetrics.startingPrice : 0.5;
+  const startingPrice =
+    resolvedMetrics.startingPrice && resolvedMetrics.startingPrice !== "0"
+      ? resolvedMetrics.startingPrice
+      : FALLBACK_METRICS.startingPrice;
 
   return (
     <div id="top" className="flex min-h-screen flex-col bg-background text-foreground">
@@ -642,7 +651,7 @@ export default function LandingPage({ onGetStarted, onSignIn }: LandingPageProps
                   </Button>
                 </div>
                 <p className="mt-8 flex flex-wrap items-center gap-x-3 gap-y-2 font-mono text-[11px] uppercase tracking-[0.18em] text-muted-foreground">
-                  <span>{fmt(t.landing.hero.startingAt, { price: `$${startingPrice.toFixed(2)}` })}</span>
+                  <span>{fmt(t.landing.hero.startingAt, { price: formatUsd(startingPrice) })}</span>
                   <span className="text-primary" aria-hidden="true">
                     ·
                   </span>

@@ -28,13 +28,14 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
-import { apiFetch, priceLabel, statusDot, type GpuOffer } from "@/lib/client";
+import { apiFetch, money, priceLabel, microsToUsd, statusDot, type GpuOffer } from "@/lib/client";
+import { formatUsd } from "@/contracts/money";
 import { useI18n } from "@/components/i18n/language-provider";
 import { fmt, labelFor } from "@/lib/i18n";
 import { toast } from "@/hooks/use-toast";
 
 interface MarketplaceProps {
-  balance: number;
+  balance: string;
   onDeployed: () => void;
 }
 
@@ -120,7 +121,7 @@ export default function Marketplace({ balance, onDeployed }: MarketplaceProps) {
     }
   }
 
-  const estimatedHour = selected?.pricePerHour ?? 0;
+  const estimatedHour = selected?.listedPriceMicros ?? "0";
 
   return (
     <div className="space-y-4">
@@ -132,7 +133,7 @@ export default function Marketplace({ balance, onDeployed }: MarketplaceProps) {
           <h2 className="text-xl font-semibold tracking-tight mt-1">{t.console.marketplace.title}</h2>
         </div>
         <div className="font-mono text-xs text-muted-foreground">
-          {t.console.marketplace.balance} <span className="text-[#a8e34c] font-semibold">${balance.toFixed(2)}</span>
+          {t.console.marketplace.balance} <span className="text-[#a8e34c] font-semibold">{money(balance)}</span>
         </div>
       </div>
 
@@ -246,7 +247,7 @@ export default function Marketplace({ balance, onDeployed }: MarketplaceProps) {
                       </span>
                     </TableCell>
                     <TableCell className="text-right font-mono text-sm font-semibold text-[#a8e34c]">
-                      {priceLabel(o.pricePerHour)}
+                      {priceLabel(o.listedPriceMicros)}
                     </TableCell>
                     <TableCell className="text-right">
                       <Button
@@ -332,15 +333,15 @@ export default function Marketplace({ balance, onDeployed }: MarketplaceProps) {
             <div className="rounded-md border border-border bg-muted/40 p-3 font-mono text-[11px] space-y-1">
               <div className="flex justify-between">
                 <span className="text-muted-foreground">{t.console.marketplace.rate}</span>
-                <span className="text-[#a8e34c] font-semibold">${estimatedHour.toFixed(2)}{t.common.perHour}</span>
+                <span className="text-[#a8e34c] font-semibold">{priceLabel(estimatedHour)}{t.common.perHour}</span>
               </div>
               <div className="flex justify-between">
                 <span className="text-muted-foreground">{t.console.marketplace.perSecond}</span>
-                <span>${(estimatedHour / 3600).toFixed(5)}</span>
+                <span>${(microsToUsd(estimatedHour) / 3600).toFixed(5)}</span>
               </div>
               <div className="flex justify-between">
                 <span className="text-muted-foreground">{t.console.marketplace.est24h}</span>
-                <span>${(estimatedHour * 24).toFixed(2)}</span>
+                <span>{formatUsd(BigInt(estimatedHour) * 24n)}</span>
               </div>
             </div>
           </div>

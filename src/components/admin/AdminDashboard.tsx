@@ -11,7 +11,7 @@ import {
   Tooltip,
   CartesianGrid,
 } from "recharts";
-import { apiFetch, dateLabel, money, type AdminStats } from "@/lib/client";
+import { apiFetch, dateLabel, money, microsToUsd, type AdminStats } from "@/lib/client";
 import { useI18n } from "@/components/i18n/language-provider";
 import { fmt, labelFor } from "@/lib/i18n";
 
@@ -40,8 +40,8 @@ export default function AdminDashboard({ stats, reload }: { stats: AdminStats | 
 
   const chartData = stats.revenueByDay.map((d) => ({
     day: d.day.slice(5),
-    gross: Math.round(d.gross * 100) / 100,
-    commission: Math.round(d.commission * 100) / 100,
+    gross: microsToUsd(d.gross),
+    commission: microsToUsd(d.commission),
   }));
 
   const tiles = [
@@ -137,14 +137,15 @@ export default function AdminDashboard({ stats, reload }: { stats: AdminStats | 
         {stats.topGpus.length ? (
           <div className="space-y-2">
             {stats.topGpus.map((g) => {
-              const max = stats.topGpus[0].gross || 1;
+              const max = microsToUsd(stats.topGpus[0].gross) || 1;
+              const grossUsd = microsToUsd(g.gross);
               return (
                 <div key={g.name} className="flex items-center gap-3">
                   <span className="font-mono text-xs w-32 shrink-0 truncate">{g.name}</span>
                   <div className="flex-1 h-2 rounded bg-muted overflow-hidden">
                     <div
                       className="h-full rounded bg-[#a8e34c]"
-                      style={{ width: `${Math.max(4, (g.gross / max) * 100)}%` }}
+                      style={{ width: `${Math.max(4, (grossUsd / max) * 100)}%` }}
                     />
                   </div>
                   <span className="font-mono text-[10px] text-muted-foreground w-40 text-right shrink-0">
@@ -170,8 +171,8 @@ export function AdminUsers({ onCount }: { onCount?: (n: number) => void }) {
     name: string;
     role: string;
     status: string;
-    balance: number;
-    totalSpent: number;
+    balance: string;
+    totalSpent: string;
     lastLoginAt: string | null;
     createdAt: string;
     _count: { pods: number };
@@ -182,6 +183,7 @@ export function AdminUsers({ onCount }: { onCount?: (n: number) => void }) {
   const [total, setTotal] = useState(0);
   const [editing, setEditing] = useState<typeof users[number] | null>(null);
   const [editBalance, setEditBalance] = useState("");
+  const [editReason, setEditReason] = useState("");
   const [saving, setSaving] = useState(false);
 
   const load = useCallback(async () => {
@@ -206,7 +208,8 @@ export function AdminUsers({ onCount }: { onCount?: (n: number) => void }) {
 
   function openEdit(u: (typeof users)[number]) {
     setEditing(u);
-    setEditBalance(u.balance.toFixed(2));
+    setEditBalance(microsToUsd(u.balance).toFixed(2));
+    setEditReason("");
   }
 
   async function saveUser() {
@@ -214,7 +217,7 @@ export function AdminUsers({ onCount }: { onCount?: (n: number) => void }) {
     setSaving(true);
     const res = await apiFetch(`/api/admin/users/${editing.id}`, {
       method: "PATCH",
-      body: JSON.stringify({ balance: Number(editBalance) }),
+      body: JSON.stringify({ balance: Number(editBalance), reason: editReason.trim() }),
     });
     setSaving(false);
     if (res.ok) {
@@ -339,6 +342,17 @@ export function AdminUsers({ onCount }: { onCount?: (n: number) => void }) {
               onChange={(e) => setEditBalance(e.target.value)}
               className="mt-1.5 h-9 w-full rounded-md border border-border bg-background px-3 font-mono text-sm outline-none focus:ring-1 focus:ring-[#a8e34c]/50"
             />
+            <label className="block mt-3 font-mono text-[11px] uppercase tracking-wider text-muted-foreground" htmlFor="edit-reason">
+              Reason
+            </label>
+            <input
+              id="edit-reason"
+              type="text"
+              value={editReason}
+              onChange={(e) => setEditReason(e.target.value)}
+              placeholder="Why this balance is changing"
+              className="mt-1.5 h-9 w-full rounded-md border border-border bg-background px-3 font-mono text-sm outline-none focus:ring-1 focus:ring-[#a8e34c]/50"
+            />
             <div className="flex justify-end gap-2 mt-4">
               <Button variant="ghost" size="sm" className="h-8 font-mono text-xs" onClick={() => setEditing(null)}>{t.common.cancel}</Button>
               <Button size="sm" className="h-8 font-mono text-xs bg-primary text-primary-foreground hover:bg-primary/90" onClick={saveUser} disabled={saving}>
@@ -418,7 +432,7 @@ export function AdminSecurity() {
       </div>
 
       <div className="flex flex-wrap gap-1.5" role="group" aria-label={t.admin.security.filterAria}>
-        {["ALL", "INFO", "NOTICE", "WARNING", "CRITICAL"].map((sev) => (
+        {["ALL", "INFO", "WARN", "CRITICAL"].map((sev) => (
           <button
             key={sev}
             onClick={() => {
@@ -431,7 +445,7 @@ export function AdminSecurity() {
                 : "border border-border text-muted-foreground hover:text-foreground"
             }`}
           >
-            {sev === "ALL" ? t.common.filterAll : labelFor(t.common.severity, sev)}
+            {sev === "ALL" ? t.common.filterAll : labelFor(t.common.severity, sev === "WARN" ? "WARNING" : sev)}
           </button>
         ))}
       </div>
@@ -466,14 +480,12 @@ export function AdminSecurity() {
                       className={`font-mono text-[10px] rounded px-1.5 py-0.5 border ${
                         l.severity === "CRITICAL"
                           ? "border-[#e46a6a]/50 text-[#e46a6a]"
-                          : l.severity === "WARNING"
+                          : l.severity === "WARN"
                             ? "border-[#f0b23e]/50 text-[#f0b23e]"
-                            : l.severity === "NOTICE"
-                              ? "border-[#61d9a8]/40 text-[#61d9a8]"
-                              : "border-border text-muted-foreground"
+                            : "border-border text-muted-foreground"
                       }`}
                     >
-                      {labelFor(t.common.severity, l.severity)}
+                      {labelFor(t.common.severity, l.severity === "WARN" ? "WARNING" : l.severity)}
                     </span>
                   </td>
                   <td className="px-4 py-2.5 font-mono text-xs">{l.action}</td>

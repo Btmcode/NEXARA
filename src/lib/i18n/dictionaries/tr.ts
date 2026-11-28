@@ -378,6 +378,7 @@ const tr = {
       eyebrow: "// Faturalama",
       title: "Bakiye ve faturalar",
       addCredit: "Kredi ekle",
+      sandboxPayments: "SANDBOX ÖDEME",
       tiles: {
         currentBalance: "GÜNCEL BAKİYE",
         burnRate: "YAKIM ORANI",
