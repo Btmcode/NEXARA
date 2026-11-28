@@ -1,0 +1,168 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  USER
+  ADMIN
+}
+
+enum CloudType {
+  COMMUNITY
+  SECURE
+}
+
+enum GpuStatus {
+  ACTIVE
+  MAINTENANCE
+  RETIRED
+}
+
+enum PodStatus {
+  RUNNING
+  STOPPED
+  STARTING
+  STOPPING
+  FAILED
+}
+
+enum TxType {
+  TOPUP
+  USAGE
+  REFUND
+  ADJUSTMENT
+  BONUS
+}
+
+enum TxStatus {
+  PENDING
+  COMPLETED
+  FAILED
+}
+
+enum LogSeverity {
+  INFO
+  NOTICE
+  WARNING
+  CRITICAL
+}
+
+model User {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  name         String
+  passwordHash String
+  role         String   @default("USER")
+  status       String   @default("ACTIVE")
+  balance      Float    @default(0)
+  apiKey       String   @unique @default("")
+  lastLoginAt  DateTime?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  pods         Pod[]
+  transactions Transaction[]
+  logs         SecurityLog[]
+}
+
+model GpuOffer {
+  id             String   @id @default(cuid())
+  name           String
+  model          String
+  vram           Int
+  ram            Int
+  vcpus          Int
+  pricePerHour   Float
+  cloudType      String   @default("COMMUNITY")
+  region         String
+  datacenter     String
+  provider       String
+  status         String   @default("ACTIVE")
+  stock          Int      @default(1)
+  bandwidthGbps  Float    @default(2.5)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  pods           Pod[]
+}
+
+model Pod {
+  id               String    @id @default(cuid())
+  userId           String
+  gpuOfferId       String
+  name             String
+  image            String    @default("nexara/base:cuda12.4")
+  status           String    @default("RUNNING")
+  pricePerHour     Float
+  containerDiskGb  Int       @default(20)
+  volumeDiskGb     Int       @default(0)
+  ports            String    @default("8888")
+  endpoint         String    @default("")
+  accruedCost      Float     @default(0)
+  lastAccruedAt    DateTime  @default(now())
+  startedAt        DateTime  @default(now())
+  stoppedAt        DateTime?
+  terminatedAt     DateTime?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  user             User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  gpuOffer         GpuOffer  @relation(fields: [gpuOfferId], references: [id])
+  usageRecords     UsageRecord[]
+}
+
+model UsageRecord {
+  id               String   @id @default(cuid())
+  podId            String
+  userId           String
+  seconds          Float
+  grossAmount      Float
+  commissionRate   Float
+  commissionAmount Float
+  providerPayout   Float
+  createdAt        DateTime @default(now())
+
+  pod              Pod      @relation(fields: [podId], references: [id], onDelete: Cascade)
+}
+
+model Transaction {
+  id               String    @id @default(cuid())
+  userId           String
+  podId            String?
+  type             String
+  status           String    @default("COMPLETED")
+  amount           Float
+  grossAmount      Float     @default(0)
+  commissionAmount Float     @default(0)
+  providerPayout   Float     @default(0)
+  commissionRate   Float     @default(0)
+  description      String    @default("")
+  balanceAfter     Float     @default(0)
+  createdAt        DateTime  @default(now())
+
+  user             User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model PlatformSetting {
+  key       String   @id
+  value     String
+  updatedAt DateTime @updatedAt
+}
+
+model SecurityLog {
+  id        String   @id @default(cuid())
+  userId    String?
+  action    String
+  severity  String   @default("INFO")
+  ip        String   @default("")
+  userAgent String   @default("")
+  detail    String   @default("")
+  createdAt DateTime @default(now())
+
+  user      User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+}

@@ -1,0 +1,27 @@
+# NEXARA ownership map — review requirements per module
+*                                   @nexara/platform
+/src/contracts/**                   @nexara/platform @nexara/billing
+/prisma/**                          @nexara/platform @nexara/billing
+/src/lib/pods/**                    @nexara/platform
+/src/app/api/pods/**                @nexara/platform
+/mini-services/**                   @nexara/platform
+/src/lib/host-daemon/**             @nexara/platform @nexara/security
+/src/app/api/hosts/**               @nexara/platform @nexara/security
+/src/lib/storage/**                 @nexara/platform
+/src/lib/templates/**               @nexara/platform
+/src/lib/billing/**                 @nexara/billing
+/src/app/api/billing/**             @nexara/billing
+/src/app/api/payouts/**             @nexara/billing @nexara/security
+/src/lib/payments/**                @nexara/billing @nexara/security
+/src/components/console/**          @nexara/frontend
+/src/components/landing/**          @nexara/frontend
+/src/components/admin/**            @nexara/frontend @nexara/security
+/src/app/api/admin/**               @nexara/security @nexara/platform
+/src/lib/auth.ts                    @nexara/security
+/src/lib/rate-limit.ts              @nexara/security
+/src/lib/audit.ts                   @nexara/security
+/src/lib/observability/**           @nexara/platform
+/infra/**                           @nexara/ops
+/.github/workflows/**               @nexara/ops @nexara/platform
+/tests/**                           @nexara/qa
+/docs-sdk/**                        @nexara/docs
