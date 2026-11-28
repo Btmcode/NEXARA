@@ -21,6 +21,8 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { apiFetch, dateLabel, money, type BillingSummary, type Transaction } from "@/lib/client";
+import { useI18n } from "@/components/i18n/language-provider";
+import { fmt, labelFor } from "@/lib/i18n";
 import { toast } from "@/hooks/use-toast";
 
 export default function Billing({
@@ -30,6 +32,7 @@ export default function Billing({
   summary: BillingSummary | null;
   onChanged: () => void;
 }) {
+  const { t, tError } = useI18n();
   const [txs, setTxs] = useState<Transaction[]>([]);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
@@ -58,7 +61,7 @@ export default function Billing({
   async function submitTopup() {
     const amount = Number(topupAmount);
     if (!amount || amount < 5) {
-      toast({ title: "Invalid amount", description: "Minimum top-up is $5.", variant: "destructive" });
+      toast({ title: t.console.billing.toasts.invalidAmount, description: t.console.billing.toasts.invalidAmountDesc, variant: "destructive" });
       return;
     }
     setToppingUp(true);
@@ -68,12 +71,12 @@ export default function Billing({
     });
     setToppingUp(false);
     if (res.ok) {
-      toast({ title: "Deposit complete", description: `$${amount.toFixed(2)} added to your balance.` });
+      toast({ title: t.console.billing.toasts.depositComplete, description: fmt(t.console.billing.toasts.depositDesc, { amount: `$${amount.toFixed(2)}` }) });
       setTopupOpen(false);
       onChanged();
       loadTxs();
     } else {
-      toast({ title: "Top-up failed", description: res.error, variant: "destructive" });
+      toast({ title: t.console.billing.toasts.topupFailed, description: res.error ? tError(res.error) : undefined, variant: "destructive" });
     }
   }
 
@@ -84,24 +87,24 @@ export default function Billing({
       <div className="flex items-end justify-between gap-3">
         <div>
           <p className="font-mono text-[11px] uppercase tracking-[0.18em] text-muted-foreground">
-            {"// Billing"}
+            {t.console.billing.eyebrow}
           </p>
-          <h2 className="text-xl font-semibold tracking-tight mt-1">Balance &amp; invoices</h2>
+          <h2 className="text-xl font-semibold tracking-tight mt-1">{t.console.billing.title}</h2>
         </div>
         <Button
           onClick={() => setTopupOpen(true)}
           className="h-9 font-mono text-xs bg-primary text-primary-foreground hover:bg-primary/90"
         >
-          Add credit
+          {t.console.billing.addCredit}
         </Button>
       </div>
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         {[
-          { label: "CURRENT BALANCE", value: money(summary?.balance ?? 0), accent: true },
-          { label: "BURN RATE", value: `${money(summary?.burnPerHour ?? 0)}/hr` },
-          { label: "TOTAL SPENT", value: money(summary?.totalSpent ?? 0) },
-          { label: "TOTAL DEPOSITED", value: money(summary?.totalDeposited ?? 0) },
+          { label: t.console.billing.tiles.currentBalance, value: money(summary?.balance ?? 0), accent: true },
+          { label: t.console.billing.tiles.burnRate, value: `${money(summary?.burnPerHour ?? 0)}${t.common.perHour}` },
+          { label: t.console.billing.tiles.totalSpent, value: money(summary?.totalSpent ?? 0) },
+          { label: t.console.billing.tiles.totalDeposited, value: money(summary?.totalDeposited ?? 0) },
         ].map((tile) => (
           <div key={tile.label} className="rounded-md border border-border bg-card p-4">
             <p className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">{tile.label}</p>
@@ -113,32 +116,32 @@ export default function Billing({
       </div>
 
       <div className="rounded-md border border-border bg-card">
-        <div className="flex flex-wrap items-center gap-1.5 p-3 border-b border-border" role="group" aria-label="Transaction type filter">
-          {["ALL", "TOPUP", "USAGE", "ADJUSTMENT"].map((t) => (
+        <div className="flex flex-wrap items-center gap-1.5 p-3 border-b border-border" role="group" aria-label={t.console.billing.filterAria}>
+          {["ALL", "TOPUP", "USAGE", "ADJUSTMENT"].map((txType) => (
             <button
-              key={t}
+              key={txType}
               onClick={() => {
-                setTypeFilter(t);
+                setTypeFilter(txType);
                 setPage(1);
               }}
               className={`h-7 px-2.5 rounded font-mono text-[11px] uppercase tracking-wider transition-colors ${
-                typeFilter === t
+                typeFilter === txType
                   ? "bg-primary text-primary-foreground"
                   : "text-muted-foreground hover:text-foreground hover:bg-muted"
               }`}
             >
-              {t}
+              {txType === "ALL" ? t.common.filterAll : labelFor(t.common.txType, txType)}
             </button>
           ))}
         </div>
         <Table>
           <TableHeader>
             <TableRow className="hover:bg-transparent border-border">
-              <TableHead className="font-mono text-[10px] uppercase tracking-wider">Time</TableHead>
-              <TableHead className="font-mono text-[10px] uppercase tracking-wider">Type</TableHead>
-              <TableHead className="font-mono text-[10px] uppercase tracking-wider hidden md:table-cell">Description</TableHead>
-              <TableHead className="font-mono text-[10px] uppercase tracking-wider text-right">Amount</TableHead>
-              <TableHead className="font-mono text-[10px] uppercase tracking-wider text-right hidden sm:table-cell">Balance</TableHead>
+              <TableHead className="font-mono text-[10px] uppercase tracking-wider">{t.console.billing.headers.time}</TableHead>
+              <TableHead className="font-mono text-[10px] uppercase tracking-wider">{t.console.billing.headers.type}</TableHead>
+              <TableHead className="font-mono text-[10px] uppercase tracking-wider hidden md:table-cell">{t.console.billing.headers.description}</TableHead>
+              <TableHead className="font-mono text-[10px] uppercase tracking-wider text-right">{t.console.billing.headers.amount}</TableHead>
+              <TableHead className="font-mono text-[10px] uppercase tracking-wider text-right hidden sm:table-cell">{t.console.billing.headers.balance}</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -155,7 +158,7 @@ export default function Billing({
                           : "text-muted-foreground"
                     }`}
                   >
-                    {tx.type}
+                    {labelFor(t.common.txType, tx.type)}
                   </span>
                 </TableCell>
                 <TableCell className="text-xs text-muted-foreground hidden md:table-cell max-w-[280px] truncate">
@@ -177,7 +180,7 @@ export default function Billing({
             {!txs.length && (
               <TableRow className="border-border">
                 <TableCell colSpan={5} className="py-10 text-center font-mono text-xs text-muted-foreground">
-                  NO TRANSACTIONS YET
+                  {t.console.billing.empty}
                 </TableCell>
               </TableRow>
             )}
@@ -186,7 +189,7 @@ export default function Billing({
         {pages > 1 && (
           <div className="flex items-center justify-between p-3 border-t border-border">
             <span className="font-mono text-[10px] text-muted-foreground">
-              PAGE {page} / {pages} · {total} RECORDS
+              {fmt(t.console.billing.pageInfo, { page, pages, total })}
             </span>
             <div className="flex gap-1.5">
               <Button
@@ -196,7 +199,7 @@ export default function Billing({
                 onClick={() => setPage((p) => Math.max(1, p - 1))}
                 disabled={page <= 1}
               >
-                Prev
+                {t.common.prev}
               </Button>
               <Button
                 size="sm"
@@ -205,7 +208,7 @@ export default function Billing({
                 onClick={() => setPage((p) => Math.min(pages, p + 1))}
                 disabled={page >= pages}
               >
-                Next
+                {t.common.next}
               </Button>
             </div>
           </div>
@@ -215,15 +218,15 @@ export default function Billing({
       <Dialog open={topupOpen} onOpenChange={setTopupOpen}>
         <DialogContent className="bg-card border-border sm:max-w-sm">
           <DialogHeader>
-            <DialogTitle className="tracking-tight">Add credit</DialogTitle>
+            <DialogTitle className="tracking-tight">{t.console.billing.dialog.title}</DialogTitle>
             <DialogDescription className="text-xs text-muted-foreground">
-              Sandbox payment rail — no card is charged. Funds post instantly.
+              {t.console.billing.dialog.description}
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-3 py-1">
             <div className="space-y-1.5">
               <Label htmlFor="topup-amount" className="font-mono text-[11px] uppercase tracking-wider text-muted-foreground">
-                Amount (USD)
+                {t.console.billing.dialog.amount}
               </Label>
               <Input
                 id="topup-amount"
@@ -235,7 +238,7 @@ export default function Billing({
                 className="h-9 font-mono text-sm"
               />
             </div>
-            <div className="flex gap-1.5" role="group" aria-label="Quick amounts">
+            <div className="flex gap-1.5" role="group" aria-label={t.console.billing.dialog.quickAmountsAria}>
               {[25, 50, 100, 250].map((v) => (
                 <button
                   key={v}
@@ -253,14 +256,14 @@ export default function Billing({
           </div>
           <DialogFooter>
             <Button variant="ghost" onClick={() => setTopupOpen(false)} className="font-mono text-xs">
-              Cancel
+              {t.common.cancel}
             </Button>
             <Button
               onClick={submitTopup}
               disabled={toppingUp}
               className="font-mono text-xs bg-primary text-primary-foreground hover:bg-primary/90"
             >
-              {toppingUp ? "Processing..." : "Confirm deposit"}
+              {toppingUp ? t.console.billing.dialog.processing : t.console.billing.dialog.confirm}
             </Button>
           </DialogFooter>
         </DialogContent>

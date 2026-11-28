@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { Cpu } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { useI18n } from "@/components/i18n/language-provider";
 
 export interface GpuOffer {
   id: string;
@@ -28,15 +29,12 @@ async function getJson<T>(url: string, signal?: AbortSignal): Promise<T> {
   return (await res.json()) as T;
 }
 
-const CLOUD_OPTIONS = [
-  { key: "COMMUNITY", label: "Community Cloud" },
-  { key: "SECURE", label: "Secure Cloud" },
-] as const;
+const CLOUD_KEYS = ["COMMUNITY", "SECURE"] as const;
 
-type CloudKey = (typeof CLOUD_OPTIONS)[number]["key"];
+type CloudKey = (typeof CLOUD_KEYS)[number];
 
-const TABLE_HEADERS = ["GPU", "VRAM", "RAM", "vCPUS", "REGION", "STOCK", "PRICE/HR", ""];
 const SKELETON_WIDTHS = ["w-28", "w-14", "w-14", "w-14", "w-16", "w-12", "w-16", "w-24"];
+const COLUMN_COUNT = 8;
 const ROW_COUNT = 12;
 
 function SkeletonRows() {
@@ -52,6 +50,7 @@ function SkeletonRows() {
 }
 
 export default function GpuTable({ onDeploy }: { onDeploy: () => void }) {
+  const { t } = useI18n();
   const [cloudType, setCloudType] = useState<CloudKey>("COMMUNITY");
   const [offers, setOffers] = useState<GpuOffer[]>([]);
   const [loading, setLoading] = useState(true);
@@ -83,6 +82,17 @@ export default function GpuTable({ onDeploy }: { onDeploy: () => void }) {
     return () => ac.abort();
   }, [cloudType]);
 
+  const headers = [
+    t.landing.pricing.headers.gpu,
+    t.landing.pricing.headers.vram,
+    t.landing.pricing.headers.ram,
+    t.landing.pricing.headers.vcpus,
+    t.landing.pricing.headers.region,
+    t.landing.pricing.headers.stock,
+    t.landing.pricing.headers.price,
+    "",
+  ];
+
   return (
     <section id="pricing" className="scroll-mt-24 border-b border-border">
       <div className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8 lg:py-24">
@@ -90,24 +100,24 @@ export default function GpuTable({ onDeploy }: { onDeploy: () => void }) {
           <div>
             <p className="flex items-center gap-2 font-mono text-[11px] uppercase tracking-[0.18em] text-muted-foreground">
               <Cpu className="size-3.5 text-primary" aria-hidden="true" />
-              {"// LIVE PRICING"}
+              {t.landing.pricing.eyebrow}
             </p>
-            <h2 className="mt-3 text-3xl font-semibold tracking-tight sm:text-4xl">The marketplace.</h2>
+            <h2 className="mt-3 text-3xl font-semibold tracking-tight sm:text-4xl">{t.landing.pricing.title}</h2>
           </div>
-          <div role="group" aria-label="Filter offers by cloud type" className="flex overflow-hidden rounded-md border border-border">
-            {CLOUD_OPTIONS.map((option) => (
+          <div role="group" aria-label={t.landing.pricing.filterAria} className="flex overflow-hidden rounded-md border border-border">
+            {CLOUD_KEYS.map((key) => (
               <button
-                key={option.key}
+                key={key}
                 type="button"
-                onClick={() => selectCloud(option.key)}
-                aria-pressed={cloudType === option.key}
+                onClick={() => selectCloud(key)}
+                aria-pressed={cloudType === key}
                 className={`h-11 px-4 font-mono text-xs uppercase tracking-[0.18em] transition-colors sm:px-5 ${
-                  cloudType === option.key
+                  cloudType === key
                     ? "bg-primary font-semibold text-primary-foreground"
                     : "text-muted-foreground hover:text-foreground"
                 }`}
               >
-                {option.label}
+                {t.common.cloud[key === "COMMUNITY" ? "COMMUNITY_CLOUD" : "SECURE_CLOUD"]}
               </button>
             ))}
           </div>
@@ -115,10 +125,10 @@ export default function GpuTable({ onDeploy }: { onDeploy: () => void }) {
 
         <div className="mt-8 overflow-x-auto nx-scroll rounded-md border border-border bg-card">
           <table className="w-full min-w-[860px] border-collapse font-mono text-sm">
-            <caption className="sr-only">Live GPU marketplace pricing, cheapest first</caption>
+            <caption className="sr-only">{t.landing.pricing.caption}</caption>
             <thead>
               <tr className="border-b border-border">
-                {TABLE_HEADERS.map((header, i) => (
+                {headers.map((header, i) => (
                   <th
                     key={i}
                     scope="col"
@@ -134,8 +144,8 @@ export default function GpuTable({ onDeploy }: { onDeploy: () => void }) {
                 <SkeletonRows />
               ) : offers.length === 0 ? (
                 <tr>
-                  <td colSpan={TABLE_HEADERS.length} className="px-3 py-12 text-center font-mono text-xs uppercase tracking-[0.18em] text-muted-foreground">
-                    {failed ? "Marketplace feed unavailable — refresh to retry" : "No live offers in this cloud tier"}
+                  <td colSpan={COLUMN_COUNT} className="px-3 py-12 text-center font-mono text-xs uppercase tracking-[0.18em] text-muted-foreground">
+                    {failed ? t.landing.pricing.feedUnavailable : t.landing.pricing.noOffers}
                   </td>
                 </tr>
               ) : (
@@ -153,7 +163,7 @@ export default function GpuTable({ onDeploy }: { onDeploy: () => void }) {
                     <td className="px-3 py-3 font-semibold text-primary">${offer.pricePerHour.toFixed(2)}</td>
                     <td className="px-3 py-3 text-right">
                       <Button variant="outline" className="h-11 px-4 font-mono text-xs uppercase tracking-[0.14em]" onClick={onDeploy}>
-                        Deploy
+                        {t.common.deploy}
                       </Button>
                     </td>
                   </tr>
@@ -164,7 +174,7 @@ export default function GpuTable({ onDeploy }: { onDeploy: () => void }) {
         </div>
 
         <p className="mt-3 font-mono text-[10px] uppercase tracking-[0.18em] text-muted-foreground">
-          Prices updated live from marketplace sellers — platform commission 20% built-in
+          {t.landing.pricing.footnote}
         </p>
       </div>
     </section>

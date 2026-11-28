@@ -50,7 +50,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className="dark" suppressHydrationWarning>
+    <html lang="tr" className="dark" suppressHydrationWarning>
       <body
         className={`${interTight.variable} ${jetbrainsMono.variable} antialiased bg-background text-foreground`}
       >

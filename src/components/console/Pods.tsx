@@ -21,9 +21,12 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { apiFetch, money, priceLabel, statusDot, type Pod } from "@/lib/client";
+import { useI18n } from "@/components/i18n/language-provider";
+import { fmt, labelFor } from "@/lib/i18n";
 import { toast } from "@/hooks/use-toast";
 
 export default function Pods({ onChanged }: { onChanged: () => void }) {
+  const { t, tError } = useI18n();
   const [pods, setPods] = useState<Pod[]>([]);
   const [loading, setLoading] = useState(true);
   const [terminateTarget, setTerminateTarget] = useState<Pod | null>(null);
@@ -63,20 +66,22 @@ export default function Pods({ onChanged }: { onChanged: () => void }) {
       toast({
         title:
           action === "stop"
-            ? "Pod stopped"
+            ? t.console.pods.toasts.stopped
             : action === "start"
-              ? "Pod starting"
-              : "Pod terminated",
+              ? t.console.pods.toasts.starting
+              : t.console.pods.toasts.terminated,
         description:
           action === "terminate"
-            ? `Final charges for ${pod.name} have been posted.`
-            : `${pod.name} is now ${action === "stop" ? "stopped" : "running"}.`,
+            ? fmt(t.console.pods.toasts.finalCharges, { name: pod.name })
+            : action === "stop"
+              ? fmt(t.console.pods.toasts.nowStopped, { name: pod.name })
+              : fmt(t.console.pods.toasts.nowRunning, { name: pod.name }),
       });
       setTerminateTarget(null);
       await load();
       onChanged();
     } else {
-      toast({ title: "Action failed", description: res.error, variant: "destructive" });
+      toast({ title: t.console.pods.toasts.actionFailed, description: res.error ? tError(res.error) : undefined, variant: "destructive" });
     }
   }
 
@@ -90,12 +95,15 @@ export default function Pods({ onChanged }: { onChanged: () => void }) {
       <div className="flex items-end justify-between gap-3">
         <div>
           <p className="font-mono text-[11px] uppercase tracking-[0.18em] text-muted-foreground">
-            {"// Pods"}
+            {t.console.pods.eyebrow}
           </p>
-          <h2 className="text-xl font-semibold tracking-tight mt-1">Your instances</h2>
+          <h2 className="text-xl font-semibold tracking-tight mt-1">{t.console.pods.title}</h2>
         </div>
         <div className="font-mono text-xs text-muted-foreground">
-          {pods.filter((p) => p.status === "RUNNING").length} RUNNING / {pods.length} TOTAL
+          {fmt(t.console.pods.runningTotal, {
+            running: pods.filter((p) => p.status === "RUNNING").length,
+            total: pods.length,
+          })}
         </div>
       </div>
 
@@ -103,12 +111,12 @@ export default function Pods({ onChanged }: { onChanged: () => void }) {
         <Table>
           <TableHeader className="sticky top-0 bg-card z-10">
             <TableRow className="hover:bg-transparent border-border">
-              <TableHead className="font-mono text-[10px] uppercase tracking-wider">Pod</TableHead>
-              <TableHead className="font-mono text-[10px] uppercase tracking-wider">GPU</TableHead>
-              <TableHead className="font-mono text-[10px] uppercase tracking-wider hidden lg:table-cell">Region</TableHead>
-              <TableHead className="font-mono text-[10px] uppercase tracking-wider">Status</TableHead>
-              <TableHead className="font-mono text-[10px] uppercase tracking-wider hidden md:table-cell">Uptime</TableHead>
-              <TableHead className="font-mono text-[10px] uppercase tracking-wider text-right">Cost</TableHead>
+              <TableHead className="font-mono text-[10px] uppercase tracking-wider">{t.console.pods.headers.pod}</TableHead>
+              <TableHead className="font-mono text-[10px] uppercase tracking-wider">{t.console.pods.headers.gpu}</TableHead>
+              <TableHead className="font-mono text-[10px] uppercase tracking-wider hidden lg:table-cell">{t.console.pods.headers.region}</TableHead>
+              <TableHead className="font-mono text-[10px] uppercase tracking-wider">{t.console.pods.headers.status}</TableHead>
+              <TableHead className="font-mono text-[10px] uppercase tracking-wider hidden md:table-cell">{t.console.pods.headers.uptime}</TableHead>
+              <TableHead className="font-mono text-[10px] uppercase tracking-wider text-right">{t.console.pods.headers.cost}</TableHead>
               <TableHead className="w-[210px] text-right" />
             </TableRow>
           </TableHeader>
@@ -125,7 +133,7 @@ export default function Pods({ onChanged }: { onChanged: () => void }) {
               <TableRow className="border-border">
                 <TableCell colSpan={7} className="py-12 text-center">
                   <p className="font-mono text-xs text-muted-foreground">
-                    NO ACTIVE PODS — DEPLOY A GPU FROM THE MARKETPLACE
+                    {t.console.pods.empty}
                   </p>
                 </TableCell>
               </TableRow>
@@ -151,7 +159,7 @@ export default function Pods({ onChanged }: { onChanged: () => void }) {
                     <TableCell>
                       <span className="inline-flex items-center gap-1.5 font-mono text-[11px]">
                         <span className={`h-1.5 w-1.5 rounded-full ${statusDot(p.status)} ${live ? "nx-pip" : ""}`} />
-                        {p.status}
+                        {labelFor(t.common.status, p.status)}
                       </span>
                     </TableCell>
                     <TableCell className="font-mono text-xs text-muted-foreground hidden md:table-cell">
@@ -160,7 +168,7 @@ export default function Pods({ onChanged }: { onChanged: () => void }) {
                     <TableCell className="text-right font-mono text-sm">
                       <div className="font-semibold">{money(p.accruedCost, 4)}</div>
                       <div className="text-[10px] text-muted-foreground">
-                        {live ? `${priceLabel(p.pricePerHour)}/hr` : "billed"}
+                        {live ? `${priceLabel(p.pricePerHour)}${t.common.perHour}` : t.common.billed}
                       </div>
                     </TableCell>
                     <TableCell className="text-right">
@@ -173,7 +181,7 @@ export default function Pods({ onChanged }: { onChanged: () => void }) {
                             onClick={() => act(p, "stop")}
                             disabled={busyId === p.id}
                           >
-                            Stop
+                            {t.console.pods.stop}
                           </Button>
                         ) : (
                           <Button
@@ -183,7 +191,7 @@ export default function Pods({ onChanged }: { onChanged: () => void }) {
                             onClick={() => act(p, "start")}
                             disabled={busyId === p.id}
                           >
-                            Start
+                            {t.console.pods.start}
                           </Button>
                         )}
                         <Button
@@ -193,7 +201,7 @@ export default function Pods({ onChanged }: { onChanged: () => void }) {
                           onClick={() => setTerminateTarget(p)}
                           disabled={busyId === p.id}
                         >
-                          Kill
+                          {t.console.pods.kill}
                         </Button>
                       </div>
                     </TableCell>
@@ -208,19 +216,20 @@ export default function Pods({ onChanged }: { onChanged: () => void }) {
       <AlertDialog open={!!terminateTarget} onOpenChange={(open) => !open && setTerminateTarget(null)}>
         <AlertDialogContent className="bg-card border-border">
           <AlertDialogHeader>
-            <AlertDialogTitle className="tracking-tight">Terminate {terminateTarget?.name}?</AlertDialogTitle>
+            <AlertDialogTitle className="tracking-tight">
+              {fmt(t.console.pods.terminateTitle, { name: terminateTarget?.name ?? "" })}
+            </AlertDialogTitle>
             <AlertDialogDescription className="text-sm text-muted-foreground">
-              All accrued charges are final and billed immediately. Container disk contents will be erased.
-              This cannot be undone.
+              {t.console.pods.terminateDesc}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel className="font-mono text-xs">Cancel</AlertDialogCancel>
+            <AlertDialogCancel className="font-mono text-xs">{t.common.cancel}</AlertDialogCancel>
             <AlertDialogAction
               className="bg-[#e46a6a] text-white hover:bg-[#e46a6a]/90 font-mono text-xs"
               onClick={() => terminateTarget && act(terminateTarget, "terminate")}
             >
-              Terminate
+              {t.console.pods.kill}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

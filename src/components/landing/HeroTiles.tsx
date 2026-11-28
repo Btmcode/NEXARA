@@ -2,6 +2,7 @@
 
 import type { ReactNode } from "react";
 import { Terminal } from "lucide-react";
+import { useI18n } from "@/components/i18n/language-provider";
 import type { GpuOffer } from "./GpuTable";
 
 export interface Metrics {
@@ -51,9 +52,10 @@ function sparkPoints(seed: number): string {
 }
 
 function ClusterLoadTile() {
+  const { t } = useI18n();
   return (
     <Tile
-      label="Cluster load"
+      label={t.landing.tiles.clusterLoad}
       right={<span className="nx-pip inline-block size-1.5 rounded-full bg-primary" aria-hidden="true" />}
     >
       <div className="mt-3 flex h-24 items-end gap-[3px]" aria-hidden="true">
@@ -78,15 +80,16 @@ function ClusterLoadTile() {
 }
 
 function GpusOnlineTile({ metrics }: { metrics: Metrics }) {
+  const { t } = useI18n();
   return (
-    <Tile label="GPUs online">
+    <Tile label={t.landing.tiles.gpusOnline}>
       <div className="mt-3 flex items-end justify-between gap-3">
         <p className="font-mono text-3xl font-semibold leading-none text-primary">
           {metrics.totalGpus.toLocaleString("en-US")}
         </p>
         <p className="flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-[0.18em] text-muted-foreground">
           <span className="nx-pip inline-block size-1.5 rounded-full bg-[#61D9A8]" aria-hidden="true" />
-          Operational
+          {t.landing.tiles.operational}
         </p>
       </div>
     </Tile>
@@ -94,6 +97,7 @@ function GpusOnlineTile({ metrics }: { metrics: Metrics }) {
 }
 
 function SpotPriceFeedTile({ offers }: { offers: GpuOffer[] }) {
+  const { t } = useI18n();
   const unique = new Map<string, number>();
   for (const o of offers) {
     if (!unique.has(o.name)) unique.set(o.name, o.pricePerHour);
@@ -107,7 +111,7 @@ function SpotPriceFeedTile({ offers }: { offers: GpuOffer[] }) {
 
   return (
     <Tile
-      label="Spot price feed"
+      label={t.landing.tiles.spotFeed}
       right={<span className="nx-pip inline-block size-1.5 rounded-full bg-primary" aria-hidden="true" />}
     >
       <div className="mt-3 space-y-2.5">
@@ -134,12 +138,13 @@ export function OpsTiles({ metrics, offers }: { metrics: Metrics; offers: GpuOff
 }
 
 export function ApiConsole() {
+  const { t } = useI18n();
   return (
     <div className="rounded-md border border-border bg-[#0D1016] p-4 font-mono text-xs">
       <div className="flex items-center justify-between border-b border-border pb-3">
         <span className="flex items-center gap-2 text-muted-foreground">
           <Terminal className="size-3.5 text-primary" aria-hidden="true" />
-          nexara-cli — sandbox
+          {t.landing.tiles.cliTitle}
         </span>
         <span className="text-[10px] uppercase tracking-[0.18em] text-muted-foreground">bash</span>
       </div>
@@ -148,13 +153,13 @@ export function ApiConsole() {
           <span className="text-primary">$</span> nexara pods deploy --gpu h100-sxm --region eu-nl-1
         </p>
         <p className="text-muted-foreground">
-          <span className="text-primary">✓</span> pod deployed in 24.8s
+          <span className="text-primary">✓</span> {t.landing.tiles.cliDeployed}
         </p>
         <p className="text-muted-foreground">
-          <span className="text-primary">✓</span> endpoint https://eu-nl-1.pod.nexara.io:8443
+          <span className="text-primary">✓</span> {t.landing.tiles.cliEndpoint}
         </p>
         <p className="text-muted-foreground">
-          <span className="text-primary">✓</span> billed $0.0043 in last 60s
+          <span className="text-primary">✓</span> {t.landing.tiles.cliBilled}
           <span className="ml-1 inline-block h-3.5 w-[7px] translate-y-[3px] animate-pulse bg-primary/80" aria-hidden="true" />
         </p>
       </div>

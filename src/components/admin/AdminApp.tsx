@@ -28,6 +28,9 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { apiFetch, dateLabel, money, statusDot, type AdminStats, type GpuOffer, type SessionUser, type Transaction } from "@/lib/client";
+import LanguageSwitcher from "@/components/i18n/language-switcher";
+import { useI18n } from "@/components/i18n/language-provider";
+import { fmt, labelFor } from "@/lib/i18n";
 import AdminDashboard, { AdminUsers, AdminSecurity } from "./AdminDashboard";
 import { toast } from "@/hooks/use-toast";
 
@@ -39,19 +42,20 @@ interface AdminAppProps {
 
 type Tab = "dashboard" | "users" | "inventory" | "transactions" | "security" | "settings";
 
-const NAV: Array<{ id: Tab; label: string; hint: string }> = [
-  { id: "dashboard", label: "Dashboard", hint: "01" },
-  { id: "users", label: "Users", hint: "02" },
-  { id: "inventory", label: "GPU Inventory", hint: "03" },
-  { id: "transactions", label: "Transactions", hint: "04" },
-  { id: "security", label: "Security Audit", hint: "05" },
-  { id: "settings", label: "Platform Settings", hint: "06" },
-];
-
 export default function AdminApp({ user, onLogout, onExit }: AdminAppProps) {
+  const { t } = useI18n();
   const [tab, setTab] = useState<Tab>("dashboard");
   const [stats, setStats] = useState<AdminStats | null>(null);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
+
+  const nav = [
+    { id: "dashboard" as Tab, label: t.admin.nav.dashboard, hint: "01" },
+    { id: "users" as Tab, label: t.admin.nav.users, hint: "02" },
+    { id: "inventory" as Tab, label: t.admin.nav.inventory, hint: "03" },
+    { id: "transactions" as Tab, label: t.admin.nav.transactions, hint: "04" },
+    { id: "security" as Tab, label: t.admin.nav.security, hint: "05" },
+    { id: "settings" as Tab, label: t.admin.nav.settings, hint: "06" },
+  ];
 
   const reloadStats = useCallback(async () => {
     const res = await apiFetch<AdminStats>("/api/admin/stats");
@@ -71,7 +75,7 @@ export default function AdminApp({ user, onLogout, onExit }: AdminAppProps) {
             <button
               className="lg:hidden h-9 w-9 inline-flex items-center justify-center rounded-md border border-border"
               onClick={() => setMobileNavOpen((v) => !v)}
-              aria-label="Toggle navigation"
+              aria-label={t.admin.topbar.toggleNav}
             >
               <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
                 <path d="M2 4h12M2 8h12M2 12h12" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
@@ -79,13 +83,14 @@ export default function AdminApp({ user, onLogout, onExit }: AdminAppProps) {
             </button>
             <span className="font-mono text-sm font-semibold tracking-[0.22em]">NEXARA</span>
             <span className="font-mono text-[10px] text-[#a8e34c] tracking-wider border border-[#a8e34c]/40 rounded px-1.5 py-0.5">
-              ADMIN
+              {t.admin.topbar.badge}
             </span>
           </div>
           <div className="flex items-center gap-3">
             <span className="hidden sm:block font-mono text-xs text-muted-foreground">{user.email}</span>
+            <LanguageSwitcher />
             <Button variant="outline" size="sm" onClick={onExit} className="h-9 font-mono text-xs">
-              Exit panel
+              {t.admin.topbar.exitPanel}
             </Button>
             <Button
               variant="outline"
@@ -93,7 +98,7 @@ export default function AdminApp({ user, onLogout, onExit }: AdminAppProps) {
               onClick={onLogout}
               className="h-9 font-mono text-xs hover:border-[#e46a6a] hover:text-[#e46a6a]"
             >
-              Sign out
+              {t.common.signOut}
             </Button>
           </div>
         </div>
@@ -105,8 +110,8 @@ export default function AdminApp({ user, onLogout, onExit }: AdminAppProps) {
             mobileNavOpen ? "block" : "hidden"
           } fixed inset-y-14 left-0 z-30 w-56 border-r border-border bg-background p-4 lg:static lg:block lg:inset-auto lg:w-56 lg:shrink-0`}
         >
-          <nav className="space-y-1" aria-label="Admin navigation">
-            {NAV.map((item) => (
+          <nav className="space-y-1" aria-label={t.admin.topbar.navAria}>
+            {nav.map((item) => (
               <button
                 key={item.id}
                 onClick={() => {
@@ -126,17 +131,17 @@ export default function AdminApp({ user, onLogout, onExit }: AdminAppProps) {
             ))}
           </nav>
           <div className="mt-6 rounded-md border border-border bg-card p-3 font-mono text-[10px] text-muted-foreground space-y-1.5">
-            <p className="uppercase tracking-wider">LIVE</p>
+            <p className="uppercase tracking-wider">{t.admin.sidebar.live}</p>
             <p className="flex justify-between">
-              <span>RUNNING PODS</span>
+              <span>{t.admin.sidebar.runningPods}</span>
               <span className="text-foreground">{stats?.pods.running ?? "—"}</span>
             </p>
             <p className="flex justify-between">
-              <span>USERS</span>
+              <span>{t.admin.sidebar.users}</span>
               <span>{stats?.users.total ?? "—"}</span>
             </p>
             <p className="flex justify-between">
-              <span>COMMISSION</span>
+              <span>{t.admin.sidebar.commission}</span>
               <span className="text-[#a8e34c]">{stats ? `${(stats.revenue.commissionRate * 100).toFixed(0)}%` : "—"}</span>
             </p>
           </div>
@@ -154,10 +159,10 @@ export default function AdminApp({ user, onLogout, onExit }: AdminAppProps) {
 
       <footer className="mt-auto border-t border-border">
         <div className="flex flex-wrap items-center justify-between gap-2 px-4 lg:px-6 h-11 font-mono text-[10px] text-muted-foreground">
-          <span>© 2025 NEXARA SYSTEMS LTD. — INTERNAL OPERATIONS</span>
+          <span>{t.admin.footer.copyright}</span>
           <span className="inline-flex items-center gap-1.5">
             <span className="h-1.5 w-1.5 rounded-full bg-[#a8e34c] nx-pip" />
-            ADMIN SESSION ACTIVE
+            {t.admin.footer.sessionActive}
           </span>
         </div>
       </footer>
@@ -166,6 +171,7 @@ export default function AdminApp({ user, onLogout, onExit }: AdminAppProps) {
 }
 
 function AdminInventory() {
+  const { t, tError } = useI18n();
   const [offers, setOffers] = useState<GpuOffer[]>([]);
   const [loading, setLoading] = useState(true);
   const [editing, setEditing] = useState<GpuOffer | null>(null);
@@ -220,11 +226,11 @@ function AdminInventory() {
     });
     setSaving(false);
     if (res.ok) {
-      toast({ title: "Offer updated", description: `${editing.name} re-priced to $${price}/hr.` });
+      toast({ title: t.admin.inventory.toasts.updated, description: fmt(t.admin.inventory.toasts.updatedDesc, { name: editing.name, price }) });
       setEditing(null);
       load();
     } else {
-      toast({ title: "Update failed", description: res.error, variant: "destructive" });
+      toast({ title: t.admin.inventory.toasts.updateFailed, description: res.error ? tError(res.error) : undefined, variant: "destructive" });
     }
   }
 
@@ -249,11 +255,11 @@ function AdminInventory() {
     });
     setSaving(false);
     if (res.ok) {
-      toast({ title: "Offer created", description: `${form.name} is now listed on the marketplace.` });
+      toast({ title: t.admin.inventory.toasts.created, description: fmt(t.admin.inventory.toasts.createdDesc, { name: form.name }) });
       setCreateOpen(false);
       load();
     } else {
-      toast({ title: "Create failed", description: res.error, variant: "destructive" });
+      toast({ title: t.admin.inventory.toasts.createFailed, description: res.error ? tError(res.error) : undefined, variant: "destructive" });
     }
   }
 
@@ -261,14 +267,14 @@ function AdminInventory() {
     <div className="space-y-4">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <p className="font-mono text-[11px] uppercase tracking-[0.18em] text-muted-foreground">{"// Admin"}</p>
-          <h2 className="text-xl font-semibold tracking-tight mt-1">GPU inventory</h2>
+          <p className="font-mono text-[11px] uppercase tracking-[0.18em] text-muted-foreground">{t.admin.eyebrow}</p>
+          <h2 className="text-xl font-semibold tracking-tight mt-1">{t.admin.inventory.title}</h2>
         </div>
         <Button
           onClick={() => setCreateOpen(true)}
           className="h-9 font-mono text-xs bg-primary text-primary-foreground hover:bg-primary/90"
         >
-          New offer
+          {t.admin.inventory.newOffer}
         </Button>
       </div>
 
@@ -276,12 +282,12 @@ function AdminInventory() {
         <Table>
           <TableHeader className="sticky top-0 bg-card z-10">
             <TableRow className="hover:bg-transparent border-border">
-              <TableHead className="font-mono text-[10px] uppercase tracking-wider">GPU</TableHead>
-              <TableHead className="font-mono text-[10px] uppercase tracking-wider hidden md:table-cell">Cloud</TableHead>
-              <TableHead className="font-mono text-[10px] uppercase tracking-wider">Region</TableHead>
-              <TableHead className="font-mono text-[10px] uppercase tracking-wider text-right">Stock</TableHead>
-              <TableHead className="font-mono text-[10px] uppercase tracking-wider text-right">$ / hr</TableHead>
-              <TableHead className="font-mono text-[10px] uppercase tracking-wider">Status</TableHead>
+              <TableHead className="font-mono text-[10px] uppercase tracking-wider">{t.admin.inventory.headers.gpu}</TableHead>
+              <TableHead className="font-mono text-[10px] uppercase tracking-wider hidden md:table-cell">{t.admin.inventory.headers.cloud}</TableHead>
+              <TableHead className="font-mono text-[10px] uppercase tracking-wider">{t.admin.inventory.headers.region}</TableHead>
+              <TableHead className="font-mono text-[10px] uppercase tracking-wider text-right">{t.admin.inventory.headers.stock}</TableHead>
+              <TableHead className="font-mono text-[10px] uppercase tracking-wider text-right">{t.admin.inventory.headers.price}</TableHead>
+              <TableHead className="font-mono text-[10px] uppercase tracking-wider">{t.admin.inventory.headers.status}</TableHead>
               <TableHead className="w-[80px] text-right" />
             </TableRow>
           </TableHeader>
@@ -303,7 +309,7 @@ function AdminInventory() {
                       {o.vram}GB · {o.provider}
                     </div>
                   </TableCell>
-                  <TableCell className="font-mono text-[11px] text-muted-foreground hidden md:table-cell">{o.cloudType}</TableCell>
+                  <TableCell className="font-mono text-[11px] text-muted-foreground hidden md:table-cell">{labelFor(t.common.cloud, o.cloudType)}</TableCell>
                   <TableCell className="font-mono text-xs">{o.region}</TableCell>
                   <TableCell className="text-right font-mono text-xs">{o.stock}</TableCell>
                   <TableCell className="text-right font-mono text-sm font-semibold text-[#a8e34c]">
@@ -312,7 +318,7 @@ function AdminInventory() {
                   <TableCell>
                     <span className="inline-flex items-center gap-1.5 font-mono text-[11px]">
                       <span className={`h-1.5 w-1.5 rounded-full ${statusDot(o.status)}`} />
-                      {o.status}
+                      {labelFor(t.common.status, o.status)}
                     </span>
                   </TableCell>
                   <TableCell className="text-right">
@@ -320,7 +326,7 @@ function AdminInventory() {
                       onClick={() => openEdit(o)}
                       className="h-7 px-2 rounded border border-border font-mono text-[11px] hover:border-[#a8e34c] hover:text-[#a8e34c]"
                     >
-                      Edit
+                      {t.admin.inventory.edit}
                     </button>
                   </TableCell>
                 </TableRow>
@@ -333,34 +339,34 @@ function AdminInventory() {
       <Dialog open={!!editing} onOpenChange={(open) => !open && setEditing(null)}>
         <DialogContent className="bg-card border-border sm:max-w-sm">
           <DialogHeader>
-            <DialogTitle className="tracking-tight">Edit {editing?.name}</DialogTitle>
+            <DialogTitle className="tracking-tight">{fmt(t.admin.inventory.editTitle, { name: editing?.name ?? "" })}</DialogTitle>
             <DialogDescription className="font-mono text-xs">
-              {editing ? `${editing.cloudType} · ${editing.region} · ${editing.provider}` : ""}
+              {editing ? `${labelFor(t.common.cloud, editing.cloudType)} · ${editing.region} · ${editing.provider}` : ""}
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-3 py-1">
             <div className="space-y-1.5">
-              <Label className="font-mono text-[11px] uppercase tracking-wider text-muted-foreground">Price ($/hr)</Label>
+              <Label className="font-mono text-[11px] uppercase tracking-wider text-muted-foreground">{t.admin.inventory.priceLabel}</Label>
               <Input value={price} onChange={(e) => setPrice(e.target.value)} type="number" step="0.01" min="0.01" className="h-9 font-mono text-sm" />
             </div>
             <div className="space-y-1.5">
-              <Label className="font-mono text-[11px] uppercase tracking-wider text-muted-foreground">Status</Label>
+              <Label className="font-mono text-[11px] uppercase tracking-wider text-muted-foreground">{t.admin.inventory.statusLabel}</Label>
               <Select value={status} onValueChange={setStatus}>
                 <SelectTrigger className="h-9 font-mono text-xs">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="ACTIVE">Active</SelectItem>
-                  <SelectItem value="MAINTENANCE">Maintenance</SelectItem>
-                  <SelectItem value="RETIRED">Retired</SelectItem>
+                  <SelectItem value="ACTIVE">{t.common.status.ACTIVE}</SelectItem>
+                  <SelectItem value="MAINTENANCE">{t.common.status.MAINTENANCE}</SelectItem>
+                  <SelectItem value="RETIRED">{t.common.status.RETIRED}</SelectItem>
                 </SelectContent>
               </Select>
             </div>
           </div>
           <DialogFooter>
-            <Button variant="ghost" onClick={() => setEditing(null)} className="font-mono text-xs">Cancel</Button>
+            <Button variant="ghost" onClick={() => setEditing(null)} className="font-mono text-xs">{t.common.cancel}</Button>
             <Button onClick={saveEdit} disabled={saving} className="font-mono text-xs bg-primary text-primary-foreground hover:bg-primary/90">
-              {saving ? "Saving..." : "Save"}
+              {saving ? t.common.saving : t.common.save}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -369,23 +375,23 @@ function AdminInventory() {
       <Dialog open={createOpen} onOpenChange={setCreateOpen}>
         <DialogContent className="bg-card border-border sm:max-w-lg">
           <DialogHeader>
-            <DialogTitle className="tracking-tight">List a new GPU offer</DialogTitle>
+            <DialogTitle className="tracking-tight">{t.admin.inventory.createTitle}</DialogTitle>
             <DialogDescription className="text-xs text-muted-foreground">
-              Marketplace sellers list capacity here. List price includes the platform commission.
+              {t.admin.inventory.createDesc}
             </DialogDescription>
           </DialogHeader>
           <div className="grid grid-cols-2 gap-3 py-1">
             {[
-              { key: "name", label: "GPU NAME", placeholder: "H100 SXM" },
-              { key: "model", label: "MODEL", placeholder: "NVIDIA H100 SXM" },
-              { key: "vram", label: "VRAM (GB)", type: "number" },
-              { key: "ram", label: "RAM (GB)", type: "number" },
-              { key: "vcpus", label: "vCPUs", type: "number" },
-              { key: "pricePerHour", label: "PRICE $/HR", type: "number" },
-              { key: "region", label: "REGION", placeholder: "EU-RO-1" },
-              { key: "datacenter", label: "DATACENTER", placeholder: "RO-1-1" },
-              { key: "provider", label: "PROVIDER", placeholder: "Seller name" },
-              { key: "stock", label: "UNITS", type: "number" },
+              { key: "name", label: t.admin.inventory.fields.name, placeholder: "H100 SXM" },
+              { key: "model", label: t.admin.inventory.fields.model, placeholder: "NVIDIA H100 SXM" },
+              { key: "vram", label: t.admin.inventory.fields.vram, type: "number" },
+              { key: "ram", label: t.admin.inventory.fields.ram, type: "number" },
+              { key: "vcpus", label: t.admin.inventory.fields.vcpus, type: "number" },
+              { key: "pricePerHour", label: t.admin.inventory.fields.price, type: "number" },
+              { key: "region", label: t.admin.inventory.fields.region, placeholder: "EU-RO-1" },
+              { key: "datacenter", label: t.admin.inventory.fields.datacenter, placeholder: "RO-1-1" },
+              { key: "provider", label: t.admin.inventory.fields.provider, placeholder: t.admin.inventory.providerPlaceholder },
+              { key: "stock", label: t.admin.inventory.fields.stock, type: "number" },
             ].map((f) => (
               <div key={f.key} className="space-y-1.5">
                 <Label className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">{f.label}</Label>
@@ -399,22 +405,22 @@ function AdminInventory() {
               </div>
             ))}
             <div className="space-y-1.5">
-              <Label className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">CLOUD TYPE</Label>
+              <Label className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">{t.admin.inventory.fields.cloudType}</Label>
               <Select value={form.cloudType} onValueChange={(v) => setForm({ ...form, cloudType: v })}>
                 <SelectTrigger className="h-9 font-mono text-xs">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="COMMUNITY">Community</SelectItem>
-                  <SelectItem value="SECURE">Secure</SelectItem>
+                  <SelectItem value="COMMUNITY">{labelFor(t.common.cloud, "COMMUNITY")}</SelectItem>
+                  <SelectItem value="SECURE">{labelFor(t.common.cloud, "SECURE")}</SelectItem>
                 </SelectContent>
               </Select>
             </div>
           </div>
           <DialogFooter>
-            <Button variant="ghost" onClick={() => setCreateOpen(false)} className="font-mono text-xs">Cancel</Button>
+            <Button variant="ghost" onClick={() => setCreateOpen(false)} className="font-mono text-xs">{t.common.cancel}</Button>
             <Button onClick={createOffer} disabled={saving} className="font-mono text-xs bg-primary text-primary-foreground hover:bg-primary/90">
-              {saving ? "Listing..." : "List offer"}
+              {saving ? t.admin.inventory.listing : t.admin.inventory.listOffer}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -424,6 +430,7 @@ function AdminInventory() {
 }
 
 function AdminTransactions() {
+  const { t } = useI18n();
   const [txs, setTxs] = useState<Transaction[]>([]);
   const [type, setType] = useState("ALL");
   const [page, setPage] = useState(1);
@@ -457,38 +464,38 @@ function AdminTransactions() {
   return (
     <div className="space-y-4">
       <div>
-        <p className="font-mono text-[11px] uppercase tracking-[0.18em] text-muted-foreground">{"// Admin"}</p>
-        <h2 className="text-xl font-semibold tracking-tight mt-1">Transactions &amp; commission ledger</h2>
+        <p className="font-mono text-[11px] uppercase tracking-[0.18em] text-muted-foreground">{t.admin.eyebrow}</p>
+        <h2 className="text-xl font-semibold tracking-tight mt-1">{t.admin.transactions.title}</h2>
       </div>
 
       <div className="grid grid-cols-3 gap-3">
         {[
-          { label: "GROSS", value: money(totals.gross) },
-          { label: "COMMISSION", value: money(totals.commission), accent: true },
-          { label: "PROVIDER SHARE", value: money(totals.providerPayout) },
-        ].map((t) => (
-          <div key={t.label} className="rounded-md border border-border bg-card p-3">
-            <p className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">{t.label}</p>
-            <p className={`font-mono text-lg mt-1 ${t.accent ? "text-[#a8e34c]" : ""}`}>{t.value}</p>
+          { label: t.admin.transactions.tiles.gross, value: money(totals.gross) },
+          { label: t.admin.transactions.tiles.commission, value: money(totals.commission), accent: true },
+          { label: t.admin.transactions.tiles.providerShare, value: money(totals.providerPayout) },
+        ].map((tile) => (
+          <div key={tile.label} className="rounded-md border border-border bg-card p-3">
+            <p className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">{tile.label}</p>
+            <p className={`font-mono text-lg mt-1 ${tile.accent ? "text-[#a8e34c]" : ""}`}>{tile.value}</p>
           </div>
         ))}
       </div>
 
-      <div className="flex flex-wrap gap-1.5" role="group" aria-label="Type filter">
-        {["ALL", "TOPUP", "USAGE", "ADJUSTMENT"].map((t) => (
+      <div className="flex flex-wrap gap-1.5" role="group" aria-label={t.admin.transactions.filterAria}>
+        {["ALL", "TOPUP", "USAGE", "ADJUSTMENT"].map((txType) => (
           <button
-            key={t}
+            key={txType}
             onClick={() => {
-              setType(t);
+              setType(txType);
               setPage(1);
             }}
             className={`h-7 px-2.5 rounded font-mono text-[11px] uppercase tracking-wider transition-colors ${
-              type === t
+              type === txType
                 ? "bg-primary text-primary-foreground"
                 : "border border-border text-muted-foreground hover:text-foreground"
             }`}
           >
-            {t}
+            {txType === "ALL" ? t.common.filterAll : labelFor(t.common.txType, txType)}
           </button>
         ))}
       </div>
@@ -497,13 +504,13 @@ function AdminTransactions() {
         <Table>
           <TableHeader className="sticky top-0 bg-card z-10">
             <TableRow className="hover:bg-transparent border-border">
-              <TableHead className="font-mono text-[10px] uppercase tracking-wider">Time</TableHead>
-              <TableHead className="font-mono text-[10px] uppercase tracking-wider">User</TableHead>
-              <TableHead className="font-mono text-[10px] uppercase tracking-wider">Type</TableHead>
-              <TableHead className="font-mono text-[10px] uppercase tracking-wider hidden md:table-cell">Description</TableHead>
-              <TableHead className="font-mono text-[10px] uppercase tracking-wider text-right">Amount</TableHead>
-              <TableHead className="font-mono text-[10px] uppercase tracking-wider text-right hidden sm:table-cell">Commission</TableHead>
-              <TableHead className="font-mono text-[10px] uppercase tracking-wider text-right hidden lg:table-cell">Provider</TableHead>
+              <TableHead className="font-mono text-[10px] uppercase tracking-wider">{t.admin.transactions.headers.time}</TableHead>
+              <TableHead className="font-mono text-[10px] uppercase tracking-wider">{t.admin.transactions.headers.user}</TableHead>
+              <TableHead className="font-mono text-[10px] uppercase tracking-wider">{t.admin.transactions.headers.type}</TableHead>
+              <TableHead className="font-mono text-[10px] uppercase tracking-wider hidden md:table-cell">{t.admin.transactions.headers.description}</TableHead>
+              <TableHead className="font-mono text-[10px] uppercase tracking-wider text-right">{t.admin.transactions.headers.amount}</TableHead>
+              <TableHead className="font-mono text-[10px] uppercase tracking-wider text-right hidden sm:table-cell">{t.admin.transactions.headers.commission}</TableHead>
+              <TableHead className="font-mono text-[10px] uppercase tracking-wider text-right hidden lg:table-cell">{t.admin.transactions.headers.provider}</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -520,7 +527,7 @@ function AdminTransactions() {
                     {dateLabel(tx.createdAt)}
                   </TableCell>
                   <TableCell className="font-mono text-[11px]">{tx.user?.email || "—"}</TableCell>
-                  <TableCell className="font-mono text-[11px]">{tx.type}</TableCell>
+                  <TableCell className="font-mono text-[11px]">{labelFor(t.common.txType, tx.type)}</TableCell>
                   <TableCell className="text-[11px] text-muted-foreground max-w-[220px] truncate hidden md:table-cell" title={tx.description}>
                     {tx.description}
                   </TableCell>
@@ -540,7 +547,7 @@ function AdminTransactions() {
             {!loading && !txs.length && (
               <TableRow className="border-border">
                 <TableCell colSpan={7} className="py-10 text-center font-mono text-xs text-muted-foreground">
-                  NO TRANSACTIONS FOR THIS FILTER
+                  {t.admin.transactions.empty}
                 </TableCell>
               </TableRow>
             )}
@@ -549,10 +556,10 @@ function AdminTransactions() {
       </div>
       {pages > 1 && (
         <div className="flex items-center justify-between">
-          <span className="font-mono text-[10px] text-muted-foreground">PAGE {page} / {pages} · {total} ROWS</span>
+          <span className="font-mono text-[10px] text-muted-foreground">{fmt(t.admin.transactions.pageInfo, { page, pages, total })}</span>
           <div className="flex gap-1.5">
-            <Button size="sm" variant="outline" className="h-7 font-mono text-[11px]" onClick={() => setPage((p) => Math.max(1, p - 1))} disabled={page <= 1}>Prev</Button>
-            <Button size="sm" variant="outline" className="h-7 font-mono text-[11px]" onClick={() => setPage((p) => Math.min(pages, p + 1))} disabled={page >= pages}>Next</Button>
+            <Button size="sm" variant="outline" className="h-7 font-mono text-[11px]" onClick={() => setPage((p) => Math.max(1, p - 1))} disabled={page <= 1}>{t.common.prev}</Button>
+            <Button size="sm" variant="outline" className="h-7 font-mono text-[11px]" onClick={() => setPage((p) => Math.min(pages, p + 1))} disabled={page >= pages}>{t.common.next}</Button>
           </div>
         </div>
       )}
@@ -561,6 +568,7 @@ function AdminTransactions() {
 }
 
 function AdminSettings() {
+  const { t, tError } = useI18n();
   const [settings, setSettings] = useState<Record<string, string>>({});
   const [commission, setCommission] = useState("20");
   const [minTopup, setMinTopup] = useState("5");
@@ -592,33 +600,32 @@ function AdminSettings() {
     setSaving(false);
     if (res.ok) {
       toast({
-        title: "Settings saved",
-        description: `Platform commission set to ${commission}%. Applied to all new usage events.`,
+        title: t.admin.settings.toasts.saved,
+        description: fmt(t.admin.settings.toasts.savedDesc, { pct: commission }),
       });
       load();
     } else {
-      toast({ title: "Save failed", description: res.error, variant: "destructive" });
+      toast({ title: t.admin.settings.toasts.saveFailed, description: res.error ? tError(res.error) : undefined, variant: "destructive" });
     }
   }
 
   return (
     <div className="space-y-5 max-w-xl">
       <div>
-        <p className="font-mono text-[11px] uppercase tracking-[0.18em] text-muted-foreground">{"// Admin"}</p>
-        <h2 className="text-xl font-semibold tracking-tight mt-1">Platform settings</h2>
+        <p className="font-mono text-[11px] uppercase tracking-[0.18em] text-muted-foreground">{t.admin.eyebrow}</p>
+        <h2 className="text-xl font-semibold tracking-tight mt-1">{t.admin.settings.title}</h2>
       </div>
 
       <div className="rounded-md border border-[#a8e34c]/25 bg-[#a8e34c]/[0.04] p-4 space-y-3">
         <div>
-          <p className="font-mono text-[10px] uppercase tracking-wider text-[#a8e34c]">REVENUE MODEL</p>
+          <p className="font-mono text-[10px] uppercase tracking-wider text-[#a8e34c]">{t.admin.settings.revenueModel}</p>
           <p className="text-sm text-muted-foreground mt-1">
-            Marketplace commission — the platform keeps this percentage of every billed usage second.
-            Sellers receive the remainder.
+            {t.admin.settings.revenueModelDesc}
           </p>
         </div>
         <div className="space-y-1.5">
           <Label htmlFor="commission" className="font-mono text-[11px] uppercase tracking-wider text-muted-foreground">
-            Commission rate (%)
+            {t.admin.settings.commissionRate}
           </Label>
           <Input
             id="commission"
@@ -629,7 +636,7 @@ function AdminSettings() {
             onChange={(e) => setCommission(e.target.value)}
             className="h-9 font-mono text-sm w-32"
           />
-          <div className="flex gap-1.5" role="group" aria-label="Preset commission rates">
+          <div className="flex gap-1.5" role="group" aria-label={t.admin.settings.presetsAria}>
             {[15, 20, 25, 30].map((v) => (
               <button
                 key={v}
@@ -647,7 +654,7 @@ function AdminSettings() {
         </div>
         <div className="space-y-1.5">
           <Label htmlFor="min-topup" className="font-mono text-[11px] uppercase tracking-wider text-muted-foreground">
-            Minimum top-up ($)
+            {t.admin.settings.minTopup}
           </Label>
           <Input
             id="min-topup"
@@ -663,12 +670,12 @@ function AdminSettings() {
           disabled={saving}
           className="font-mono text-xs bg-primary text-primary-foreground hover:bg-primary/90"
         >
-          {saving ? "Saving..." : "Save settings"}
+          {saving ? t.common.saving : t.admin.settings.saveSettings}
         </Button>
       </div>
 
       <div className="rounded-md border border-border bg-card p-4">
-        <p className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground mb-3">RAW CONFIG</p>
+        <p className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground mb-3">{t.admin.settings.rawConfig}</p>
         <pre className="rounded-md bg-muted/60 p-3 font-mono text-[11px] overflow-x-auto nx-scroll">
 {JSON.stringify(settings, null, 2)}
         </pre>

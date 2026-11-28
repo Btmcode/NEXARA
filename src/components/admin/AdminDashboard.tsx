@@ -12,8 +12,11 @@ import {
   CartesianGrid,
 } from "recharts";
 import { apiFetch, dateLabel, money, type AdminStats } from "@/lib/client";
+import { useI18n } from "@/components/i18n/language-provider";
+import { fmt, labelFor } from "@/lib/i18n";
 
 export default function AdminDashboard({ stats, reload }: { stats: AdminStats | null; reload: () => void }) {
+  const { t } = useI18n();
   const loading = !stats;
 
   useEffect(() => {
@@ -32,7 +35,7 @@ export default function AdminDashboard({ stats, reload }: { stats: AdminStats | 
   }
 
   if (!stats) {
-    return <p className="font-mono text-xs text-muted-foreground">FAILED TO LOAD STATS</p>;
+    return <p className="font-mono text-xs text-muted-foreground">{t.admin.dashboard.loadFailed}</p>;
   }
 
   const chartData = stats.revenueByDay.map((d) => ({
@@ -42,40 +45,40 @@ export default function AdminDashboard({ stats, reload }: { stats: AdminStats | 
   }));
 
   const tiles = [
-    { label: "GROSS VOLUME", value: money(stats.revenue.grossVolume), sub: `${stats.revenue.usageEvents} USAGE EVENTS`, accent: false },
-    { label: "COMMISSION EARNED", value: money(stats.revenue.commissionEarned), sub: `RATE ${(stats.revenue.commissionRate * 100).toFixed(0)}%`, accent: true },
-    { label: "PROVIDER PAYOUTS", value: money(stats.revenue.providerPayouts), sub: "SELLER BALANCE DUE", accent: false },
-    { label: "TOTAL DEPOSITS", value: money(stats.revenue.totalTopups), sub: "SANDBOX RAIL", accent: false },
+    { label: t.admin.dashboard.tiles.grossVolume, value: money(stats.revenue.grossVolume), sub: fmt(t.admin.dashboard.tiles.usageEvents, { n: stats.revenue.usageEvents }), accent: false },
+    { label: t.admin.dashboard.tiles.commissionEarned, value: money(stats.revenue.commissionEarned), sub: fmt(t.admin.dashboard.tiles.rate, { pct: (stats.revenue.commissionRate * 100).toFixed(0) }), accent: true },
+    { label: t.admin.dashboard.tiles.providerPayouts, value: money(stats.revenue.providerPayouts), sub: t.admin.dashboard.tiles.sellerBalanceDue, accent: false },
+    { label: t.admin.dashboard.tiles.totalDeposits, value: money(stats.revenue.totalTopups), sub: t.admin.dashboard.tiles.sandboxRail, accent: false },
   ];
 
   return (
     <div className="space-y-5">
       <div>
-        <p className="font-mono text-[11px] uppercase tracking-[0.18em] text-muted-foreground">{"// Admin"}</p>
-        <h2 className="text-xl font-semibold tracking-tight mt-1">Platform economics</h2>
+        <p className="font-mono text-[11px] uppercase tracking-[0.18em] text-muted-foreground">{t.admin.eyebrow}</p>
+        <h2 className="text-xl font-semibold tracking-tight mt-1">{t.admin.dashboard.title}</h2>
       </div>
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        {tiles.map((t) => (
-          <div key={t.label} className="rounded-md border border-border bg-card p-4">
-            <p className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">{t.label}</p>
-            <p className={`font-mono text-2xl mt-2 ${t.accent ? "text-[#a8e34c]" : ""}`}>{t.value}</p>
-            <p className="mt-1.5 font-mono text-[10px] text-muted-foreground">{t.sub}</p>
+        {tiles.map((tile) => (
+          <div key={tile.label} className="rounded-md border border-border bg-card p-4">
+            <p className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">{tile.label}</p>
+            <p className={`font-mono text-2xl mt-2 ${tile.accent ? "text-[#a8e34c]" : ""}`}>{tile.value}</p>
+            <p className="mt-1.5 font-mono text-[10px] text-muted-foreground">{tile.sub}</p>
           </div>
         ))}
       </div>
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         {[
-          { label: "USERS", value: String(stats.users.total), sub: `${stats.users.active30d} ACTIVE 30D` },
-          { label: "RUNNING PODS", value: String(stats.pods.running), sub: `${stats.pods.total} LIFETIME` },
-          { label: "GPU OFFERS", value: String(stats.inventory.offers), sub: `${stats.inventory.totalGpus} UNITS IN STOCK` },
-          { label: "COMMISSION SHARE", value: `${(stats.revenue.commissionRate * 100).toFixed(0)}%`, sub: "OF EVERY RENTAL HOUR" },
-        ].map((t) => (
-          <div key={t.label} className="rounded-md border border-border bg-surface p-4">
-            <p className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">{t.label}</p>
-            <p className="font-mono text-xl mt-2">{t.value}</p>
-            <p className="mt-1.5 font-mono text-[10px] text-muted-foreground">{t.sub}</p>
+          { label: t.admin.dashboard.stats.users, value: String(stats.users.total), sub: fmt(t.admin.dashboard.stats.active30d, { n: stats.users.active30d }) },
+          { label: t.admin.dashboard.stats.runningPods, value: String(stats.pods.running), sub: fmt(t.admin.dashboard.stats.lifetime, { n: stats.pods.total }) },
+          { label: t.admin.dashboard.stats.gpuOffers, value: String(stats.inventory.offers), sub: fmt(t.admin.dashboard.stats.unitsInStock, { n: stats.inventory.totalGpus }) },
+          { label: t.admin.dashboard.stats.commissionShare, value: `${(stats.revenue.commissionRate * 100).toFixed(0)}%`, sub: t.admin.dashboard.stats.ofEveryRentalHour },
+        ].map((tile) => (
+          <div key={tile.label} className="rounded-md border border-border bg-surface p-4">
+            <p className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">{tile.label}</p>
+            <p className="font-mono text-xl mt-2">{tile.value}</p>
+            <p className="mt-1.5 font-mono text-[10px] text-muted-foreground">{tile.sub}</p>
           </div>
         ))}
       </div>
@@ -83,15 +86,15 @@ export default function AdminDashboard({ stats, reload }: { stats: AdminStats | 
       <div className="rounded-md border border-border bg-card p-4">
         <div className="flex items-center justify-between mb-4">
           <div>
-            <p className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">REVENUE — LAST 14 DAYS</p>
-            <p className="text-sm text-muted-foreground mt-0.5">Gross volume vs platform commission</p>
+            <p className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">{t.admin.dashboard.chart.title}</p>
+            <p className="text-sm text-muted-foreground mt-0.5">{t.admin.dashboard.chart.subtitle}</p>
           </div>
           <div className="flex gap-3 font-mono text-[10px]">
             <span className="inline-flex items-center gap-1.5">
-              <span className="h-1.5 w-4 rounded bg-[#a8e34c]" /> GROSS
+              <span className="h-1.5 w-4 rounded bg-[#a8e34c]" /> {t.admin.dashboard.chart.gross}
             </span>
             <span className="inline-flex items-center gap-1.5">
-              <span className="h-1.5 w-4 rounded bg-[#61d9a8]" /> COMMISSION
+              <span className="h-1.5 w-4 rounded bg-[#61d9a8]" /> {t.admin.dashboard.chart.commission}
             </span>
           </div>
         </div>
@@ -130,7 +133,7 @@ export default function AdminDashboard({ stats, reload }: { stats: AdminStats | 
       </div>
 
       <div className="rounded-md border border-border bg-card p-4">
-        <p className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground mb-3">TOP GPUS BY GROSS REVENUE</p>
+        <p className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground mb-3">{t.admin.dashboard.topGpus}</p>
         {stats.topGpus.length ? (
           <div className="space-y-2">
             {stats.topGpus.map((g) => {
@@ -145,14 +148,14 @@ export default function AdminDashboard({ stats, reload }: { stats: AdminStats | 
                     />
                   </div>
                   <span className="font-mono text-[10px] text-muted-foreground w-40 text-right shrink-0">
-                    {money(g.gross)} · {g.jobs} JOBS
+                    {money(g.gross)} · {fmt(t.admin.dashboard.jobs, { n: g.jobs })}
                   </span>
                 </div>
               );
             })}
           </div>
         ) : (
-          <p className="font-mono text-xs text-muted-foreground py-4 text-center">NO USAGE DATA YET</p>
+          <p className="font-mono text-xs text-muted-foreground py-4 text-center">{t.admin.dashboard.noUsageData}</p>
         )}
       </div>
     </div>
@@ -160,6 +163,7 @@ export default function AdminDashboard({ stats, reload }: { stats: AdminStats | 
 }
 
 export function AdminUsers({ onCount }: { onCount?: (n: number) => void }) {
+  const { t } = useI18n();
   const [users, setUsers] = useState<Array<{
     id: string;
     email: string;
@@ -233,15 +237,15 @@ export function AdminUsers({ onCount }: { onCount?: (n: number) => void }) {
     <div className="space-y-4">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <p className="font-mono text-[11px] uppercase tracking-[0.18em] text-muted-foreground">{"// Admin"}</p>
-          <h2 className="text-xl font-semibold tracking-tight mt-1">Users</h2>
+          <p className="font-mono text-[11px] uppercase tracking-[0.18em] text-muted-foreground">{t.admin.eyebrow}</p>
+          <h2 className="text-xl font-semibold tracking-tight mt-1">{t.admin.users.title}</h2>
         </div>
         <input
           value={q}
           onChange={(e) => setQ(e.target.value)}
-          placeholder="Search email or name..."
+          placeholder={t.admin.users.searchPlaceholder}
           className="h-9 rounded-md border border-border bg-card px-3 font-mono text-xs w-full sm:w-56 outline-none focus:ring-1 focus:ring-[#a8e34c]/50"
-          aria-label="Search users"
+          aria-label={t.admin.users.searchAria}
         />
       </div>
 
@@ -249,11 +253,11 @@ export function AdminUsers({ onCount }: { onCount?: (n: number) => void }) {
         <table className="w-full text-sm">
           <thead className="sticky top-0 bg-card z-10 border-b border-border">
             <tr className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
-              <th className="text-left px-4 py-2.5 font-medium">User</th>
-              <th className="text-left px-4 py-2.5 font-medium hidden md:table-cell">Status</th>
-              <th className="text-right px-4 py-2.5 font-medium">Balance</th>
-              <th className="text-right px-4 py-2.5 font-medium hidden sm:table-cell">Spent</th>
-              <th className="text-right px-4 py-2.5 font-medium hidden lg:table-cell">Pods</th>
+              <th className="text-left px-4 py-2.5 font-medium">{t.admin.users.headers.user}</th>
+              <th className="text-left px-4 py-2.5 font-medium hidden md:table-cell">{t.admin.users.headers.status}</th>
+              <th className="text-right px-4 py-2.5 font-medium">{t.admin.users.headers.balance}</th>
+              <th className="text-right px-4 py-2.5 font-medium hidden sm:table-cell">{t.admin.users.headers.spent}</th>
+              <th className="text-right px-4 py-2.5 font-medium hidden lg:table-cell">{t.admin.users.headers.pods}</th>
               <th className="text-right px-4 py-2.5 font-medium w-40" />
             </tr>
           </thead>
@@ -272,7 +276,7 @@ export function AdminUsers({ onCount }: { onCount?: (n: number) => void }) {
                       <span className="font-medium">{u.name}</span>
                       {u.role === "ADMIN" && (
                         <span className="font-mono text-[9px] border border-[#a8e34c]/50 text-[#a8e34c] rounded px-1 py-px">
-                          ADMIN
+                          {t.admin.users.adminBadge}
                         </span>
                       )}
                     </div>
@@ -284,10 +288,10 @@ export function AdminUsers({ onCount }: { onCount?: (n: number) => void }) {
                       className={`font-mono text-[11px] inline-flex items-center gap-1.5 hover:underline underline-offset-2 ${
                         u.status === "ACTIVE" ? "text-[#61d9a8]" : "text-[#e46a6a]"
                       }`}
-                      title="Toggle suspension"
+                      title={t.admin.users.toggleSuspension}
                     >
                       <span className={`h-1.5 w-1.5 rounded-full ${u.status === "ACTIVE" ? "bg-[#61d9a8]" : "bg-[#e46a6a]"}`} />
-                      {u.status}
+                      {labelFor(t.common.status, u.status)}
                     </button>
                   </td>
                   <td className="px-4 py-2.5 text-right font-mono text-sm">{money(u.balance)}</td>
@@ -300,7 +304,7 @@ export function AdminUsers({ onCount }: { onCount?: (n: number) => void }) {
                       onClick={() => openEdit(u)}
                       className="h-7 px-2 rounded border border-border font-mono text-[11px] hover:border-[#a8e34c] hover:text-[#a8e34c]"
                     >
-                      Adjust
+                      {t.admin.users.adjust}
                     </button>
                   </td>
                 </tr>
@@ -311,10 +315,10 @@ export function AdminUsers({ onCount }: { onCount?: (n: number) => void }) {
       </div>
       {pages > 1 && (
         <div className="flex items-center justify-between">
-          <span className="font-mono text-[10px] text-muted-foreground">PAGE {page} / {pages} · {total} USERS</span>
+          <span className="font-mono text-[10px] text-muted-foreground">{fmt(t.admin.users.pageInfo, { page, pages, total })}</span>
           <div className="flex gap-1.5">
-            <Button size="sm" variant="outline" className="h-7 font-mono text-[11px]" onClick={() => setPage((p) => Math.max(1, p - 1))} disabled={page <= 1}>Prev</Button>
-            <Button size="sm" variant="outline" className="h-7 font-mono text-[11px]" onClick={() => setPage((p) => Math.min(pages, p + 1))} disabled={page >= pages}>Next</Button>
+            <Button size="sm" variant="outline" className="h-7 font-mono text-[11px]" onClick={() => setPage((p) => Math.max(1, p - 1))} disabled={page <= 1}>{t.common.prev}</Button>
+            <Button size="sm" variant="outline" className="h-7 font-mono text-[11px]" onClick={() => setPage((p) => Math.min(pages, p + 1))} disabled={page >= pages}>{t.common.next}</Button>
           </div>
         </div>
       )}
@@ -322,11 +326,11 @@ export function AdminUsers({ onCount }: { onCount?: (n: number) => void }) {
       {editing && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4" role="dialog" aria-modal="true">
           <div className="w-full max-w-sm rounded-md border border-border bg-card p-5">
-            <p className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">ADJUST BALANCE</p>
+            <p className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">{t.admin.users.dialog.title}</p>
             <p className="text-sm font-medium mt-1">{editing.name}</p>
             <p className="font-mono text-[10px] text-muted-foreground">{editing.email}</p>
             <label className="block mt-4 font-mono text-[11px] uppercase tracking-wider text-muted-foreground" htmlFor="edit-balance">
-              New balance (USD)
+              {t.admin.users.dialog.newBalance}
             </label>
             <input
               id="edit-balance"
@@ -336,9 +340,9 @@ export function AdminUsers({ onCount }: { onCount?: (n: number) => void }) {
               className="mt-1.5 h-9 w-full rounded-md border border-border bg-background px-3 font-mono text-sm outline-none focus:ring-1 focus:ring-[#a8e34c]/50"
             />
             <div className="flex justify-end gap-2 mt-4">
-              <Button variant="ghost" size="sm" className="h-8 font-mono text-xs" onClick={() => setEditing(null)}>Cancel</Button>
+              <Button variant="ghost" size="sm" className="h-8 font-mono text-xs" onClick={() => setEditing(null)}>{t.common.cancel}</Button>
               <Button size="sm" className="h-8 font-mono text-xs bg-primary text-primary-foreground hover:bg-primary/90" onClick={saveUser} disabled={saving}>
-                {saving ? "Saving..." : "Save"}
+                {saving ? t.common.saving : t.common.save}
               </Button>
             </div>
           </div>
@@ -349,6 +353,7 @@ export function AdminUsers({ onCount }: { onCount?: (n: number) => void }) {
 }
 
 export function AdminSecurity() {
+  const { t } = useI18n();
   const [logs, setLogs] = useState<Array<{
     id: string;
     action: string;
@@ -399,34 +404,34 @@ export function AdminSecurity() {
     <div className="space-y-4">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <p className="font-mono text-[11px] uppercase tracking-[0.18em] text-muted-foreground">{"// Admin"}</p>
-          <h2 className="text-xl font-semibold tracking-tight mt-1">Security audit</h2>
+          <p className="font-mono text-[11px] uppercase tracking-[0.18em] text-muted-foreground">{t.admin.eyebrow}</p>
+          <h2 className="text-xl font-semibold tracking-tight mt-1">{t.admin.security.title}</h2>
         </div>
         <div className="flex gap-2 font-mono text-xs">
           <span className="rounded border border-border px-2 py-1">
-            WARN <span className="text-[#f0b23e]">{counters.warnings}</span>
+            {t.admin.security.warn} <span className="text-[#f0b23e]">{counters.warnings}</span>
           </span>
           <span className="rounded border border-border px-2 py-1">
-            CRIT <span className="text-[#e46a6a]">{counters.critical}</span>
+            {t.admin.security.crit} <span className="text-[#e46a6a]">{counters.critical}</span>
           </span>
         </div>
       </div>
 
-      <div className="flex flex-wrap gap-1.5" role="group" aria-label="Severity filter">
-        {["ALL", "INFO", "NOTICE", "WARNING", "CRITICAL"].map((s) => (
+      <div className="flex flex-wrap gap-1.5" role="group" aria-label={t.admin.security.filterAria}>
+        {["ALL", "INFO", "NOTICE", "WARNING", "CRITICAL"].map((sev) => (
           <button
-            key={s}
+            key={sev}
             onClick={() => {
-              setSeverity(s);
+              setSeverity(sev);
               setPage(1);
             }}
             className={`h-7 px-2.5 rounded font-mono text-[11px] uppercase tracking-wider transition-colors ${
-              severity === s
+              severity === sev
                 ? "bg-primary text-primary-foreground"
                 : "border border-border text-muted-foreground hover:text-foreground"
             }`}
           >
-            {s}
+            {sev === "ALL" ? t.common.filterAll : labelFor(t.common.severity, sev)}
           </button>
         ))}
       </div>
@@ -435,12 +440,12 @@ export function AdminSecurity() {
         <table className="w-full text-sm">
           <thead className="sticky top-0 bg-card z-10 border-b border-border">
             <tr className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
-              <th className="text-left px-4 py-2.5 font-medium">Time</th>
-              <th className="text-left px-4 py-2.5 font-medium">Severity</th>
-              <th className="text-left px-4 py-2.5 font-medium">Action</th>
-              <th className="text-left px-4 py-2.5 font-medium hidden md:table-cell">Actor</th>
-              <th className="text-left px-4 py-2.5 font-medium hidden lg:table-cell">IP</th>
-              <th className="text-left px-4 py-2.5 font-medium hidden xl:table-cell">Detail</th>
+              <th className="text-left px-4 py-2.5 font-medium">{t.admin.security.headers.time}</th>
+              <th className="text-left px-4 py-2.5 font-medium">{t.admin.security.headers.severity}</th>
+              <th className="text-left px-4 py-2.5 font-medium">{t.admin.security.headers.action}</th>
+              <th className="text-left px-4 py-2.5 font-medium hidden md:table-cell">{t.admin.security.headers.actor}</th>
+              <th className="text-left px-4 py-2.5 font-medium hidden lg:table-cell">{t.admin.security.headers.ip}</th>
+              <th className="text-left px-4 py-2.5 font-medium hidden xl:table-cell">{t.admin.security.headers.detail}</th>
             </tr>
           </thead>
           <tbody>
@@ -468,7 +473,7 @@ export function AdminSecurity() {
                               : "border-border text-muted-foreground"
                       }`}
                     >
-                      {l.severity}
+                      {labelFor(t.common.severity, l.severity)}
                     </span>
                   </td>
                   <td className="px-4 py-2.5 font-mono text-xs">{l.action}</td>
@@ -487,7 +492,7 @@ export function AdminSecurity() {
             {!loading && !logs.length && (
               <tr>
                 <td colSpan={6} className="px-4 py-10 text-center font-mono text-xs text-muted-foreground">
-                  NO EVENTS FOR THIS FILTER
+                  {t.admin.security.empty}
                 </td>
               </tr>
             )}
@@ -496,10 +501,10 @@ export function AdminSecurity() {
       </div>
       {pages > 1 && (
         <div className="flex items-center justify-between">
-          <span className="font-mono text-[10px] text-muted-foreground">PAGE {page} / {pages} · {total} EVENTS</span>
+          <span className="font-mono text-[10px] text-muted-foreground">{fmt(t.admin.security.pageInfo, { page, pages, total })}</span>
           <div className="flex gap-1.5">
-            <Button size="sm" variant="outline" className="h-7 font-mono text-[11px]" onClick={() => setPage((p) => Math.max(1, p - 1))} disabled={page <= 1}>Prev</Button>
-            <Button size="sm" variant="outline" className="h-7 font-mono text-[11px]" onClick={() => setPage((p) => Math.min(pages, p + 1))} disabled={page >= pages}>Next</Button>
+            <Button size="sm" variant="outline" className="h-7 font-mono text-[11px]" onClick={() => setPage((p) => Math.max(1, p - 1))} disabled={page <= 1}>{t.common.prev}</Button>
+            <Button size="sm" variant="outline" className="h-7 font-mono text-[11px]" onClick={() => setPage((p) => Math.min(pages, p + 1))} disabled={page >= pages}>{t.common.next}</Button>
           </div>
         </div>
       )}

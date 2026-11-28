@@ -29,6 +29,8 @@ import {
 } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { apiFetch, priceLabel, statusDot, type GpuOffer } from "@/lib/client";
+import { useI18n } from "@/components/i18n/language-provider";
+import { fmt, labelFor } from "@/lib/i18n";
 import { toast } from "@/hooks/use-toast";
 
 interface MarketplaceProps {
@@ -36,14 +38,10 @@ interface MarketplaceProps {
   onDeployed: () => void;
 }
 
-const imageOptions = [
-  { value: "nexara/base:cuda12.4", label: "base:cuda12.4 — PyTorch 2.6, CUDA 12.4" },
-  { value: "nexara/llm:vllm0.8", label: "llm:vllm0.8 — vLLM inference stack" },
-  { value: "nexara/train:torch24", label: "train:torch24 — distributed training kit" },
-  { value: "nexara/sd:comfyui", label: "sd:comfyui — ComfyUI image pipeline" },
-];
+const IMAGE_VALUES = ["nexara/base:cuda12.4", "nexara/llm:vllm0.8", "nexara/train:torch24", "nexara/sd:comfyui"] as const;
 
 export default function Marketplace({ balance, onDeployed }: MarketplaceProps) {
+  const { t, tError } = useI18n();
   const [offers, setOffers] = useState<GpuOffer[]>([]);
   const [loading, setLoading] = useState(true);
   const [cloudType, setCloudType] = useState<string>("ALL");
@@ -53,10 +51,17 @@ export default function Marketplace({ balance, onDeployed }: MarketplaceProps) {
   const [query, setQuery] = useState("");
   const [selected, setSelected] = useState<GpuOffer | null>(null);
   const [podName, setPodName] = useState("");
-  const [image, setImage] = useState(imageOptions[0].value);
+  const [image, setImage] = useState<string>(IMAGE_VALUES[0]);
   const [diskGb, setDiskGb] = useState(20);
   const [deploying, setDeploying] = useState(false);
   const abortRef = useRef<AbortController | null>(null);
+
+  const imageOptions = [
+    { value: IMAGE_VALUES[0], label: t.console.marketplace.images.base },
+    { value: IMAGE_VALUES[1], label: t.console.marketplace.images.llm },
+    { value: IMAGE_VALUES[2], label: t.console.marketplace.images.train },
+    { value: IMAGE_VALUES[3], label: t.console.marketplace.images.sd },
+  ];
 
   const loadOffers = useCallback(async () => {
     abortRef.current?.abort();
@@ -87,7 +92,7 @@ export default function Marketplace({ balance, onDeployed }: MarketplaceProps) {
   async function handleDeploy() {
     if (!selected) return;
     if (!podName.trim()) {
-      toast({ title: "Pod name required", description: "Give your pod a name before deploying.", variant: "destructive" });
+      toast({ title: t.console.marketplace.toasts.nameRequired, description: t.console.marketplace.toasts.nameRequiredDesc, variant: "destructive" });
       return;
     }
     setDeploying(true);
@@ -104,14 +109,14 @@ export default function Marketplace({ balance, onDeployed }: MarketplaceProps) {
     setDeploying(false);
     if (res.ok) {
       toast({
-        title: "Pod deployed",
-        description: `${selected.name} @ ${selected.region} is provisioning now.`,
+        title: t.console.marketplace.toasts.deployed,
+        description: fmt(t.console.marketplace.toasts.deployedDesc, { name: selected.name, region: selected.region }),
       });
       setSelected(null);
       setPodName("");
       onDeployed();
     } else {
-      toast({ title: "Deployment failed", description: res.error, variant: "destructive" });
+      toast({ title: t.console.marketplace.toasts.deployFailed, description: res.error ? tError(res.error) : undefined, variant: "destructive" });
     }
   }
 
@@ -122,12 +127,12 @@ export default function Marketplace({ balance, onDeployed }: MarketplaceProps) {
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <p className="font-mono text-[11px] uppercase tracking-[0.18em] text-muted-foreground">
-            {"// GPU Marketplace"}
+            {t.console.marketplace.eyebrow}
           </p>
-          <h2 className="text-xl font-semibold tracking-tight mt-1">Rent compute</h2>
+          <h2 className="text-xl font-semibold tracking-tight mt-1">{t.console.marketplace.title}</h2>
         </div>
         <div className="font-mono text-xs text-muted-foreground">
-          BALANCE <span className="text-[#a8e34c] font-semibold">${balance.toFixed(2)}</span>
+          {t.console.marketplace.balance} <span className="text-[#a8e34c] font-semibold">${balance.toFixed(2)}</span>
         </div>
       </div>
 
@@ -135,11 +140,11 @@ export default function Marketplace({ balance, onDeployed }: MarketplaceProps) {
         <Input
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="Search H100, 4090, region..."
+          placeholder={t.console.marketplace.searchPlaceholder}
           className="h-9 w-full sm:w-56 font-mono text-xs"
-          aria-label="Search GPU offers"
+          aria-label={t.console.marketplace.searchAria}
         />
-        <div className="flex rounded-md border border-border overflow-hidden" role="group" aria-label="Cloud type filter">
+        <div className="flex rounded-md border border-border overflow-hidden" role="group" aria-label={t.console.marketplace.cloudFilterAria}>
           {["ALL", "COMMUNITY", "SECURE"].map((ct) => (
             <button
               key={ct}
@@ -148,27 +153,27 @@ export default function Marketplace({ balance, onDeployed }: MarketplaceProps) {
                 cloudType === ct ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground hover:bg-muted"
               }`}
             >
-              {ct === "ALL" ? "All" : ct === "COMMUNITY" ? "Community" : "Secure"}
+              {ct === "ALL" ? t.common.cloud.ALL : labelFor(t.common.cloud, ct)}
             </button>
           ))}
         </div>
         <Select value={region} onValueChange={setRegion}>
-          <SelectTrigger className="h-9 w-[150px] font-mono text-xs" aria-label="Region filter">
-            <SelectValue placeholder="Region" />
+          <SelectTrigger className="h-9 w-[150px] font-mono text-xs" aria-label={t.console.marketplace.regionAria}>
+            <SelectValue placeholder={t.console.marketplace.headers.region} />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="ALL">All regions</SelectItem>
+            <SelectItem value="ALL">{t.console.marketplace.allRegions}</SelectItem>
             {regions.map((r) => (
               <SelectItem key={r} value={r}>{r}</SelectItem>
             ))}
           </SelectContent>
         </Select>
         <Select value={vramFilter} onValueChange={setVramFilter}>
-          <SelectTrigger className="h-9 w-[130px] font-mono text-xs" aria-label="Minimum VRAM filter">
+          <SelectTrigger className="h-9 w-[130px] font-mono text-xs" aria-label={t.console.marketplace.vramAria}>
             <SelectValue placeholder="VRAM" />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="ALL">Any VRAM</SelectItem>
+            <SelectItem value="ALL">{t.console.marketplace.anyVram}</SelectItem>
             <SelectItem value="24">24GB+</SelectItem>
             <SelectItem value="48">48GB+</SelectItem>
             <SelectItem value="80">80GB+</SelectItem>
@@ -177,13 +182,13 @@ export default function Marketplace({ balance, onDeployed }: MarketplaceProps) {
           </SelectContent>
         </Select>
         <Select value={sort} onValueChange={setSort}>
-          <SelectTrigger className="h-9 w-[150px] font-mono text-xs" aria-label="Sort order">
-            <SelectValue placeholder="Sort" />
+          <SelectTrigger className="h-9 w-[150px] font-mono text-xs" aria-label={t.console.marketplace.sortAria}>
+            <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="price">Price: low first</SelectItem>
-            <SelectItem value="vram">VRAM: high first</SelectItem>
-            <SelectItem value="name">Name A-Z</SelectItem>
+            <SelectItem value="price">{t.console.marketplace.sortPrice}</SelectItem>
+            <SelectItem value="vram">{t.console.marketplace.sortVram}</SelectItem>
+            <SelectItem value="name">{t.console.marketplace.sortName}</SelectItem>
           </SelectContent>
         </Select>
       </div>
@@ -192,13 +197,13 @@ export default function Marketplace({ balance, onDeployed }: MarketplaceProps) {
         <Table>
           <TableHeader className="sticky top-0 bg-card z-10">
             <TableRow className="hover:bg-transparent border-border">
-              <TableHead className="font-mono text-[10px] uppercase tracking-wider">GPU</TableHead>
-              <TableHead className="font-mono text-[10px] uppercase tracking-wider">VRAM</TableHead>
-              <TableHead className="font-mono text-[10px] uppercase tracking-wider hidden md:table-cell">RAM / vCPU</TableHead>
-              <TableHead className="font-mono text-[10px] uppercase tracking-wider">Cloud</TableHead>
-              <TableHead className="font-mono text-[10px] uppercase tracking-wider hidden sm:table-cell">Region</TableHead>
-              <TableHead className="font-mono text-[10px] uppercase tracking-wider text-right">Stock</TableHead>
-              <TableHead className="font-mono text-[10px] uppercase tracking-wider text-right">$ / hr</TableHead>
+              <TableHead className="font-mono text-[10px] uppercase tracking-wider">{t.console.marketplace.headers.gpu}</TableHead>
+              <TableHead className="font-mono text-[10px] uppercase tracking-wider">{t.console.marketplace.headers.vram}</TableHead>
+              <TableHead className="font-mono text-[10px] uppercase tracking-wider hidden md:table-cell">{t.console.marketplace.headers.ramVcpu}</TableHead>
+              <TableHead className="font-mono text-[10px] uppercase tracking-wider">{t.console.marketplace.headers.cloud}</TableHead>
+              <TableHead className="font-mono text-[10px] uppercase tracking-wider hidden sm:table-cell">{t.console.marketplace.headers.region}</TableHead>
+              <TableHead className="font-mono text-[10px] uppercase tracking-wider text-right">{t.console.marketplace.headers.stock}</TableHead>
+              <TableHead className="font-mono text-[10px] uppercase tracking-wider text-right">{t.console.marketplace.headers.price}</TableHead>
               <TableHead className="w-[90px]" />
             </TableRow>
           </TableHeader>
@@ -230,7 +235,7 @@ export default function Marketplace({ balance, onDeployed }: MarketplaceProps) {
                             : "border-border text-muted-foreground"
                         }`}
                       >
-                        {o.cloudType === "SECURE" ? "SECURE" : "COMMUNITY"}
+                        {labelFor(t.common.cloud, o.cloudType)}
                       </Badge>
                     </TableCell>
                     <TableCell className="font-mono text-xs hidden sm:table-cell">{o.region}</TableCell>
@@ -251,7 +256,7 @@ export default function Marketplace({ balance, onDeployed }: MarketplaceProps) {
                         onClick={() => setSelected(o)}
                         disabled={o.stock < 1}
                       >
-                        {o.stock < 1 ? "Full" : "Deploy"}
+                        {o.stock < 1 ? t.console.marketplace.full : t.common.deploy}
                       </Button>
                     </TableCell>
                   </TableRow>
@@ -259,7 +264,7 @@ export default function Marketplace({ balance, onDeployed }: MarketplaceProps) {
             {!loading && !offers.length && (
               <TableRow className="border-border">
                 <TableCell colSpan={8} className="py-10 text-center font-mono text-xs text-muted-foreground">
-                  No offers match these filters.
+                  {t.console.marketplace.noMatch}
                 </TableCell>
               </TableRow>
             )}
@@ -268,23 +273,23 @@ export default function Marketplace({ balance, onDeployed }: MarketplaceProps) {
       </div>
 
       <p className="font-mono text-[10px] text-muted-foreground">
-        PRICES UPDATE LIVE FROM MARKETPLACE SELLERS · PLATFORM COMMISSION (20%) ALREADY INCLUDED IN LISTED PRICE
+        {t.console.marketplace.footnote}
       </p>
 
       <Dialog open={!!selected} onOpenChange={(open) => !open && setSelected(null)}>
         <DialogContent className="bg-card border-border sm:max-w-md">
           <DialogHeader>
             <DialogTitle className="font-semibold tracking-tight">
-              Deploy {selected?.name}
+              {fmt(t.console.marketplace.deployTitle, { name: selected?.name ?? "" })}
             </DialogTitle>
             <DialogDescription className="font-mono text-xs">
-              {selected ? `${selected.model} · ${selected.vram}GB VRAM · ${selected.region} · ${selected.cloudType}` : ""}
+              {selected ? `${selected.model} · ${selected.vram}GB VRAM · ${selected.region} · ${labelFor(t.common.cloud, selected.cloudType)}` : ""}
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-3 py-1">
             <div className="space-y-1.5">
               <Label htmlFor="pod-name" className="font-mono text-[11px] uppercase tracking-wider text-muted-foreground">
-                Pod name
+                {t.console.marketplace.podName}
               </Label>
               <Input
                 id="pod-name"
@@ -297,7 +302,7 @@ export default function Marketplace({ balance, onDeployed }: MarketplaceProps) {
             </div>
             <div className="space-y-1.5">
               <Label className="font-mono text-[11px] uppercase tracking-wider text-muted-foreground">
-                Container image
+                {t.console.marketplace.imageLabel}
               </Label>
               <Select value={image} onValueChange={setImage}>
                 <SelectTrigger className="h-9 font-mono text-xs">
@@ -312,7 +317,7 @@ export default function Marketplace({ balance, onDeployed }: MarketplaceProps) {
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="disk-gb" className="font-mono text-[11px] uppercase tracking-wider text-muted-foreground">
-                Container disk (GB)
+                {t.console.marketplace.diskLabel}
               </Label>
               <Input
                 id="disk-gb"
@@ -326,29 +331,29 @@ export default function Marketplace({ balance, onDeployed }: MarketplaceProps) {
             </div>
             <div className="rounded-md border border-border bg-muted/40 p-3 font-mono text-[11px] space-y-1">
               <div className="flex justify-between">
-                <span className="text-muted-foreground">RATE</span>
-                <span className="text-[#a8e34c] font-semibold">${estimatedHour.toFixed(2)}/hr</span>
+                <span className="text-muted-foreground">{t.console.marketplace.rate}</span>
+                <span className="text-[#a8e34c] font-semibold">${estimatedHour.toFixed(2)}{t.common.perHour}</span>
               </div>
               <div className="flex justify-between">
-                <span className="text-muted-foreground">PER SECOND</span>
+                <span className="text-muted-foreground">{t.console.marketplace.perSecond}</span>
                 <span>${(estimatedHour / 3600).toFixed(5)}</span>
               </div>
               <div className="flex justify-between">
-                <span className="text-muted-foreground">EST. 24H</span>
+                <span className="text-muted-foreground">{t.console.marketplace.est24h}</span>
                 <span>${(estimatedHour * 24).toFixed(2)}</span>
               </div>
             </div>
           </div>
           <DialogFooter>
             <Button variant="ghost" onClick={() => setSelected(null)} className="font-mono text-xs">
-              Cancel
+              {t.common.cancel}
             </Button>
             <Button
               onClick={handleDeploy}
               disabled={deploying}
               className="font-mono text-xs bg-primary text-primary-foreground hover:bg-primary/90"
             >
-              {deploying ? "Provisioning..." : "Deploy pod"}
+              {deploying ? t.console.marketplace.provisioning : t.console.marketplace.deployPod}
             </Button>
           </DialogFooter>
         </DialogContent>
