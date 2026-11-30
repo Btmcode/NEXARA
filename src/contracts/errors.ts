@@ -7,6 +7,9 @@ export const NR = {
   INVALID_QUERY_PARAM: "NR-1006",
   STOCK_UNAVAILABLE: "NR-1007",
   PAYMENTS_DISABLED: "NR-1008",
+  ENDPOINT_UNAVAILABLE: "NR-1009",
+  TOO_MANY_PENDING: "NR-1010",
+  ENDPOINT_NAME_TAKEN: "NR-1011",
 } as const;
 
 export type NrCode = (typeof NR)[keyof typeof NR];
@@ -20,6 +23,9 @@ const MESSAGES: Record<NrCode, string> = {
   [NR.INVALID_QUERY_PARAM]: "Invalid query parameter",
   [NR.STOCK_UNAVAILABLE]: "No capacity left for this GPU right now",
   [NR.PAYMENTS_DISABLED]: "Payments are disabled in this environment",
+  [NR.ENDPOINT_UNAVAILABLE]: "This serverless endpoint is no longer available",
+  [NR.TOO_MANY_PENDING]: "Too many pending requests on this endpoint",
+  [NR.ENDPOINT_NAME_TAKEN]: "You already have an endpoint with this name",
 };
 
 export function nrMessage(code: NrCode, detail?: string): string {

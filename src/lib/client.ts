@@ -57,6 +57,50 @@ export interface Pod {
   createdAt: string;
 }
 
+export interface ServerlessEndpoint {
+  id: string;
+  name: string;
+  image: string;
+  status: string;
+  workersMin: number;
+  workersMax: number;
+  idleTimeout: number;
+  listedPriceMicros: string;
+  stockHold: number;
+  accruedCostMicros: string;
+  idleCostMicros: string;
+  activeCostMicros: string;
+  totalRequests: number;
+  pendingCount: number;
+  runningCount: number;
+  lastActivityAt: string;
+  createdAt: string;
+  gpu: {
+    id: string;
+    name: string;
+    model: string;
+    vram: number;
+    ram: number;
+    vcpus: number;
+    region: string;
+    datacenter: string;
+    cloudType: string;
+  };
+}
+
+export interface ServerlessRequest {
+  id: string;
+  status: string;
+  executionMs: number;
+  coldStartMs: number;
+  grossMicros: string;
+  billed: boolean;
+  errorMessage: string;
+  queuedAt: string;
+  startedAt: string | null;
+  completedAt: string | null;
+}
+
 export interface Transaction {
   id: string;
   userId: string;

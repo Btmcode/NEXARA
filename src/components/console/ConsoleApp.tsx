@@ -10,6 +10,7 @@ import { useI18n } from "@/components/i18n/language-provider";
 import { fmt, labelFor } from "@/lib/i18n";
 import Marketplace from "./Marketplace";
 import Pods from "./Pods";
+import Serverless from "./Serverless";
 import Billing from "./Billing";
 import { toast } from "@/hooks/use-toast";
 
@@ -21,7 +22,7 @@ interface ConsoleAppProps {
   onGoAdmin?: () => void;
 }
 
-type Tab = "overview" | "marketplace" | "pods" | "billing" | "settings";
+type Tab = "overview" | "marketplace" | "pods" | "serverless" | "billing" | "settings";
 
 export default function ConsoleApp({ user, demoMode, onLogout, onRefreshUser, onGoAdmin }: ConsoleAppProps) {
   const { t, tError } = useI18n();
@@ -61,8 +62,9 @@ export default function ConsoleApp({ user, demoMode, onLogout, onRefreshUser, on
     { id: "overview" as Tab, label: t.console.nav.overview, hint: "01" },
     { id: "marketplace" as Tab, label: t.console.nav.marketplace, hint: "02" },
     { id: "pods" as Tab, label: t.console.nav.pods, hint: "03" },
-    { id: "billing" as Tab, label: t.console.nav.billing, hint: "04" },
-    { id: "settings" as Tab, label: t.console.nav.apiAccess, hint: "05" },
+    { id: "serverless" as Tab, label: t.console.nav.serverless, hint: "04" },
+    { id: "billing" as Tab, label: t.console.nav.billing, hint: "05" },
+    { id: "settings" as Tab, label: t.console.nav.apiAccess, hint: "06" },
   ];
 
   async function rotateKey() {
@@ -182,6 +184,7 @@ export default function ConsoleApp({ user, demoMode, onLogout, onRefreshUser, on
             <Marketplace balance={summary?.balance ?? user.balance} onDeployed={refreshAll} />
           )}
           {tab === "pods" && <Pods onChanged={refreshAll} />}
+          {tab === "serverless" && <Serverless onChanged={refreshAll} onAddCredit={() => setTab("billing")} />}
           {tab === "billing" && <Billing summary={summary} demoMode={demoMode} onChanged={refreshAll} />}
           {tab === "settings" && (
             <SettingsTab user={user} key_={key} setKey={setKey} rotateKey={rotateKey} />

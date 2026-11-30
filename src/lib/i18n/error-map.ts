@@ -237,6 +237,60 @@ const EXACT: Record<string, Messages> = {
     de: "Ein Angebot mit laufenden Pods kann nicht eingestellt werden",
     es: "No se puede retirar una oferta con pods en ejecución",
   },
+  "This serverless endpoint is no longer available": {
+    tr: "Bu sunucusuz uç nokta artık mevcut değil",
+    en: "This serverless endpoint is no longer available",
+    de: "Dieser Serverless-Endpunkt ist nicht mehr verfügbar",
+    es: "Este endpoint serverless ya no está disponible",
+  },
+  "Too many pending requests on this endpoint": {
+    tr: "Bu uç noktada çok fazla bekleyen istek var",
+    en: "Too many pending requests on this endpoint",
+    de: "Zu viele ausstehende Anfragen auf diesem Endpunkt",
+    es: "Demasiadas solicitudes pendientes en este endpoint",
+  },
+  "You already have an endpoint with this name": {
+    tr: "Bu ada sahip bir uç noktanız zaten var",
+    en: "You already have an endpoint with this name",
+    de: "Sie haben bereits einen Endpunkt mit diesem Namen",
+    es: "Ya tienes un endpoint con este nombre",
+  },
+  "Serverless endpoint not found": {
+    tr: "Sunucusuz uç nokta bulunamadı",
+    en: "Serverless endpoint not found",
+    de: "Serverless-Endpunkt nicht gefunden",
+    es: "Endpoint serverless no encontrado",
+  },
+  "Too many serverless requests. Try again later.": {
+    tr: "Çok fazla sunucusuz istek. Daha sonra tekrar deneyin.",
+    en: "Too many serverless requests. Try again later.",
+    de: "Zu viele Serverless-Anfragen. Versuchen Sie es später erneut.",
+    es: "Demasiadas solicitudes serverless. Inténtalo más tarde.",
+  },
+  "Endpoint name is required": {
+    tr: "Uç nokta adı gerekli",
+    en: "Endpoint name is required",
+    de: "Endpunkt-Name ist erforderlich",
+    es: "El nombre del endpoint es obligatorio",
+  },
+  "Endpoint name must be at most 48 characters": {
+    tr: "Uç nokta adı en fazla 48 karakter olabilir",
+    en: "Endpoint name must be at most 48 characters",
+    de: "Der Endpunkt-Name darf höchstens 48 Zeichen lang sein",
+    es: "El nombre del endpoint puede tener 48 caracteres como máximo",
+  },
+  "workersMax must be at least workersMin": {
+    tr: "workersMax, workersMin değerinden küçük olamaz",
+    en: "workersMax must be at least workersMin",
+    de: "workersMax darf nicht kleiner als workersMin sein",
+    es: "workersMax no puede ser menor que workersMin",
+  },
+  "Input must be at most 8000 characters": {
+    tr: "Girdi en fazla 8000 karakter olabilir",
+    en: "Input must be at most 8000 characters",
+    de: "Die Eingabe darf höchstens 8000 Zeichen lang sein",
+    es: "La entrada puede tener 8000 caracteres como máximo",
+  },
 };
 
 const TEMPLATES: Array<{

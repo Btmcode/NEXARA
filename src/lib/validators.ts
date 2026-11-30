@@ -39,6 +39,28 @@ export const topupSchema = z.object({
   amount: z.number().positive("Amount must be positive").max(10000, "Maximum top-up is $10,000"),
 });
 
+export const createEndpointSchema = z
+  .object({
+    gpuOfferId: z.string().min(1).max(64),
+    name: z
+      .string()
+      .trim()
+      .min(1, "Endpoint name is required")
+      .max(48, "Endpoint name must be at most 48 characters"),
+    image: z.string().trim().max(120).optional(),
+    workersMin: z.number().int().min(0).max(3),
+    workersMax: z.number().int().min(1).max(6),
+    idleTimeout: z.number().int().min(5).max(300),
+  })
+  .refine((data) => data.workersMax >= data.workersMin, {
+    message: "workersMax must be at least workersMin",
+    path: ["workersMax"],
+  });
+
+export const submitRequestSchema = z.object({
+  input: z.string().max(8000, "Input must be at most 8000 characters").optional(),
+});
+
 export const adminUpdateUserSchema = z
   .object({
     balance: z.number().min(0).max(1000000).optional(),

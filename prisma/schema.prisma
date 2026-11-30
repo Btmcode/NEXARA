@@ -37,6 +37,20 @@ enum PodStatus {
   TERMINATED
 }
 
+enum ServerlessStatus {
+  ACTIVE
+  PAUSED
+  TERMINATED
+}
+
+enum RequestStatus {
+  QUEUED
+  RUNNING
+  DONE
+  FAILED
+  CANCELLED
+}
+
 enum TxType {
   DEPOSIT
   USAGE
@@ -82,10 +96,11 @@ model User {
   createdAt    DateTime   @default(now())
   updatedAt    DateTime   @updatedAt
 
-  pods         Pod[]
-  transactions Transaction[]
-  logs         SecurityLog[]
-  sessions     Session[]
+  pods                Pod[]
+  serverlessEndpoints ServerlessEndpoint[]
+  transactions        Transaction[]
+  logs                SecurityLog[]
+  sessions            Session[]
 }
 
 model GpuOffer {
@@ -107,7 +122,8 @@ model GpuOffer {
   createdAt         DateTime  @default(now())
   updatedAt         DateTime  @updatedAt
 
-  pods              Pod[]
+  pods                Pod[]
+  serverlessEndpoints ServerlessEndpoint[]
 
   @@index([cloudType, status, listedPriceMicros])
 }
@@ -139,6 +155,59 @@ model Pod {
   usageRecords      UsageRecord[]
 
   @@index([userId, status])
+}
+
+model ServerlessEndpoint {
+  id                String          @id @default(cuid())
+  userId            String
+  gpuOfferId        String
+  name              String
+  image             String          @default("nexara/ai:py3.11-torch2.4")
+  status            ServerlessStatus @default(ACTIVE)
+  workersMin        Int             @default(0)
+  workersMax        Int             @default(1)
+  idleTimeout       Int             @default(10)
+  listedPriceMicros BigInt
+  stockHold         Int             @default(0)
+  accruedCostMicros BigInt          @default(0)
+  idleCostMicros    BigInt          @default(0)
+  activeCostMicros  BigInt          @default(0)
+  totalRequests     Int             @default(0)
+  lastActivityAt    DateTime        @default(now())
+  createdAt         DateTime        @default(now())
+  updatedAt         DateTime        @updatedAt
+  terminatedAt      DateTime?
+
+  user              User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  gpuOffer          GpuOffer        @relation(fields: [gpuOfferId], references: [id])
+  requests          ServerlessRequest[]
+
+  @@index([userId, status])
+}
+
+model ServerlessRequest {
+  id                String        @id @default(cuid())
+  endpointId        String
+  userId            String
+  status            RequestStatus @default(QUEUED)
+  input             String        @default("{}")
+  borrowed          Boolean       @default(false)
+  queuedAt          DateTime      @default(now())
+  startedAt         DateTime?
+  completedAt       DateTime?
+  executionMs       Int           @default(0)
+  coldStartMs       Int           @default(0)
+  grossMicros       BigInt        @default(0)
+  commissionRateBps Int           @default(0)
+  commissionMicros  BigInt        @default(0)
+  payoutMicros      BigInt        @default(0)
+  billed            Boolean       @default(false)
+  errorMessage      String        @default("")
+
+  endpoint          ServerlessEndpoint @relation(fields: [endpointId], references: [id], onDelete: Cascade)
+
+  @@index([endpointId, queuedAt])
+  @@index([status])
 }
 
 model UsageRecord {
