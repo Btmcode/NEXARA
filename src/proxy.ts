@@ -1,11 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
 
-// Origin check on state-changing requests (DEC-014). Cross-site browser
+// Network proxy (formerly "middleware") running on every request path.
+// Origin check on state-changing requests (DEC-014): cross-site browser
 // requests always carry an Origin header; API clients (curl, server-to-server)
 // do not, so their requests pass through. GET/HEAD/OPTIONS are untouched.
 const MUTATING_METHODS = new Set(["POST", "PATCH", "PUT", "DELETE"]);
 
-export function middleware(req: NextRequest) {
+export default function proxy(req: NextRequest) {
   if (!MUTATING_METHODS.has(req.method)) return NextResponse.next();
 
   const origin = req.headers.get("origin");
